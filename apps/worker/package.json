@@ -1,0 +1,30 @@
+{
+  "name": "@legi/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "build": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@better-auth/drizzle-adapter": "^1.7.30",
+    "@hono/zod-validator": "^0.9.1",
+    "@legi/db": "workspace:*",
+    "@legi/domain": "workspace:*",
+    "@legi/shared": "workspace:*",
+    "better-auth": "^1.7.30",
+    "drizzle-orm": "^0.44.7",
+    "hono": "^4.10.7",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20251210.0",
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.15",
+    "wrangler": "^4.53.0"
+  }
+}

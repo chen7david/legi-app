@@ -1,0 +1,228 @@
+import {
+  LedgerInvariantError,
+  minorUnits,
+  quickTransactionTemplate,
+  validatePostings,
+} from "@legi/domain";
+import type {
+  AccountCreateInput,
+  PersonCreateInput,
+  QuickTransactionInput,
+  TransactionCreateInput,
+} from "@legi/shared";
+import {
+  LedgerRepositoryError,
+  type CreateTransactionRecord,
+  type LedgerRepository,
+} from "../repositories/ledger.repository";
+
+export class LedgerApplicationError extends Error {
+  readonly code: string;
+  readonly status: number;
+
+  constructor(
+    code: string,
+    message: string,
+    status = 400,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+    this.code = code;
+    this.status = status;
+    this.name = "LedgerApplicationError";
+  }
+}
+
+export function createLedgerService(repository: LedgerRepository) {
+  return {
+    dashboard: () => repository.dashboard(),
+    listAccounts: () => repository.listAccounts(),
+    createAccount: (input: AccountCreateInput) => repository.createAccount(input),
+    listPeople: () => repository.listPeople(),
+    createPerson: (input: PersonCreateInput) => repository.createPerson({
+      ...input,
+      currency: input.currency ?? "CAD",
+    }),
+    listTransactions: () => repository.listTransactions(),
+
+    async createQuickTransaction(input: QuickTransactionInput, actorId: string): Promise<{ id: string }> {
+      const accounts = await repository.listAccounts();
+      const accountById = new Map(accounts.map((account) => [account.id, account]));
+      let postings: CreateTransactionRecord["postings"];
+
+      if (input.kind === "opening_balance") {
+        const account = requireAccount(accountById, input.accountId, "Choose an account for the opening balance");
+        const equity = accounts.find((item) =>
+          item.type === "equity"
+          && item.name === "Opening Balances"
+          && item.currency === input.currency
+          && item.isSystem,
+        );
+        if (!equity) {
+          throw new LedgerApplicationError("OPENING_EQUITY_MISSING", "Opening balance account is unavailable", 409);
+        }
+        const accountAmount = account.type === "liability"
+          ? minorUnits(-input.amountMinor)
+          : minorUnits(input.amountMinor);
+        postings = [
+          { accountId: account.id, amountMinor: accountAmount, currency: input.currency },
+          { accountId: equity.id, amountMinor: minorUnits(-accountAmount), currency: input.currency },
+        ];
+      } else {
+        const templateInput = templateInputFor(input, accountById);
+        postings = quickTransactionTemplate(templateInput).postings;
+      }
+
+      validatePostings(postings, new Map(accounts.map((account) => [account.id, account.currency])));
+      const source = input.externalId?.startsWith("api:") ? "api" : "manual";
+      return repository.createTransaction({
+        occurredOn: input.occurredOn,
+        description: input.description,
+        kind: input.kind,
+        postings,
+        source,
+        externalId: input.externalId ?? null,
+        ...(input.notes === undefined ? {} : { notes: input.notes }),
+        createdBy: actorId,
+      });
+    },
+
+    async createTransaction(input: TransactionCreateInput, actorId: string): Promise<{ id: string }> {
+      const accounts = await repository.listAccounts();
+      const postings = input.postings.map((posting) => ({
+        accountId: posting.accountId,
+        amountMinor: minorUnits(posting.amountMinor),
+        currency: posting.currency,
+        ...(posting.memo === undefined ? {} : { memo: posting.memo }),
+      }));
+      validatePostings(postings, new Map(accounts.map((account) => [account.id, account.currency])));
+      return repository.createTransaction({
+        occurredOn: input.occurredOn,
+        description: input.description,
+        kind: input.kind,
+        postings,
+        source: "manual",
+        externalId: input.externalId ?? null,
+        ...(input.notes === undefined ? {} : { notes: input.notes }),
+        createdBy: actorId,
+      });
+    },
+  };
+}
+
+function requireAccount(
+  accounts: ReadonlyMap<string, Awaited<ReturnType<LedgerRepository["listAccounts"]>>[number]>,
+  id: string | undefined,
+  message: string,
+) {
+  const account = id ? accounts.get(id) : undefined;
+  if (!account) throw new LedgerApplicationError("ACCOUNT_NOT_FOUND", message, 404);
+  if (account.archivedAt) throw new LedgerApplicationError("ACCOUNT_ARCHIVED", "Archived accounts cannot receive new postings", 409);
+  return account;
+}
+
+function templateInputFor(
+  input: QuickTransactionInput,
+  accounts: ReadonlyMap<string, Awaited<ReturnType<LedgerRepository["listAccounts"]>>[number]>,
+) {
+  const common = { amountMinor: minorUnits(input.amountMinor), currency: input.currency };
+
+  switch (input.kind) {
+    case "expense":
+      return {
+        kind: "expense" as const,
+        ...common,
+        expenseAccountId: requireAccount(
+          accounts,
+          input.expenseAccountId ?? findDefaultAccount(accounts, "expense", "Other", input.currency),
+          "Choose an expense category",
+        ).id,
+        fundingAccountId: requireAccount(
+          accounts,
+          input.cardAccountId ?? input.fromAccountId,
+          "Choose the account used to pay",
+        ).id,
+      };
+    case "income":
+      return {
+        kind: "income" as const,
+        ...common,
+        incomeAccountId: requireAccount(
+          accounts,
+          input.incomeAccountId ?? findDefaultAccount(accounts, "income", "Other Income", input.currency),
+          "Choose an income source",
+        ).id,
+        destinationAccountId: requireAccount(
+          accounts,
+          input.toAccountId ?? input.fromAccountId,
+          "Choose where the income was received",
+        ).id,
+      };
+    case "transfer":
+      return {
+        kind: "transfer" as const,
+        ...common,
+        fromAccountId: requireAccount(accounts, input.fromAccountId, "Choose the source account").id,
+        toAccountId: requireAccount(accounts, input.toAccountId, "Choose the destination account").id,
+      };
+    case "lend":
+      return {
+        kind: "lend" as const,
+        ...common,
+        fromAccountId: requireAccount(accounts, input.fromAccountId, "Choose the funding account").id,
+        receivableAccountId: requireAccount(accounts, input.receivableAccountId, "Choose the person's receivable account").id,
+      };
+    case "borrow":
+      return {
+        kind: "borrow" as const,
+        ...common,
+        intoAccountId: requireAccount(accounts, input.toAccountId ?? input.fromAccountId, "Choose where the borrowed money went").id,
+        payableAccountId: requireAccount(accounts, input.payableAccountId, "Choose the person's payable account").id,
+      };
+    case "repayment_in":
+      return {
+        kind: "repayment_in" as const,
+        ...common,
+        intoAccountId: requireAccount(accounts, input.toAccountId ?? input.fromAccountId, "Choose where repayment was received").id,
+        receivableAccountId: requireAccount(accounts, input.receivableAccountId, "Choose the person's receivable account").id,
+      };
+    case "repayment_out":
+      return {
+        kind: "repayment_out" as const,
+        ...common,
+        fromAccountId: requireAccount(accounts, input.fromAccountId, "Choose the account used for repayment").id,
+        payableAccountId: requireAccount(accounts, input.payableAccountId, "Choose the person's payable account").id,
+      };
+    case "card_payment":
+      return {
+        kind: "card_payment" as const,
+        ...common,
+        fromAccountId: requireAccount(accounts, input.fromAccountId, "Choose the payment account").id,
+        cardAccountId: requireAccount(accounts, input.cardAccountId, "Choose the credit card").id,
+      };
+    case "opening_balance":
+      throw new LedgerApplicationError("INVALID_TRANSACTION_KIND", "Opening balances use the opening-balance flow");
+  }
+}
+
+function findDefaultAccount(
+  accounts: ReadonlyMap<string, Awaited<ReturnType<LedgerRepository["listAccounts"]>>[number]>,
+  type: "expense" | "income",
+  name: string,
+  currency: string,
+): string | undefined {
+  return [...accounts.values()].find((account) =>
+    account.type === type && account.name === name && account.currency === currency,
+  )?.id;
+}
+
+export function rethrowLedgerError(error: unknown): never {
+  if (error instanceof LedgerApplicationError) throw error;
+  if (error instanceof LedgerRepositoryError) {
+    throw new LedgerApplicationError(error.code, error.message, error.status, { cause: error });
+  }
+  if (error instanceof LedgerInvariantError) {
+    throw new LedgerApplicationError(error.code, error.message, 400, { cause: error });
+  }
+  throw error;
+}

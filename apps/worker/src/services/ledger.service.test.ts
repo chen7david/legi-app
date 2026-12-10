@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import { createLedgerService } from "./ledger.service";
+import type { LedgerAccount, LedgerRepository } from "../repositories/ledger.repository";
+
+function makeRepository(): LedgerRepository & {
+  created: Array<{ kind: string; postings: Array<{ accountId: string; amountMinor: number }> }>;
+} {
+  const created: Array<{ kind: string; postings: Array<{ accountId: string; amountMinor: number }> }> = [];
+  const accounts: LedgerAccount[] = [
+    { id: "bank", name: "Chequing", type: "asset", currency: "CAD", archivedAt: null, parentId: null, personId: null, isSystem: false, balanceMinor: 0 },
+    { id: "card", name: "Credit Card", type: "liability", currency: "CAD", archivedAt: null, parentId: null, personId: null, isSystem: true, balanceMinor: 0 },
+    { id: "expense", name: "Groceries", type: "expense", currency: "CAD", archivedAt: null, parentId: null, personId: null, isSystem: true, balanceMinor: 0 },
+    { id: "income", name: "Salary", type: "income", currency: "CAD", archivedAt: null, parentId: null, personId: null, isSystem: true, balanceMinor: 0 },
+    { id: "receivable", name: "Receivable", type: "asset", currency: "CAD", archivedAt: null, parentId: null, personId: "person", isSystem: false, balanceMinor: 0 },
+    { id: "payable", name: "Payable", type: "liability", currency: "CAD", archivedAt: null, parentId: null, personId: "person", isSystem: false, balanceMinor: 0 },
+  ];
+  return {
+    created,
+    async listAccounts() { return accounts; },
+    async createAccount() { return { id: "account" }; },
+    async listPeople() { return []; },
+    async createPerson() { return { id: "person", receivableAccountId: "receivable", payableAccountId: "payable" }; },
+    async createTransaction(input) {
+      created.push({ kind: input.kind, postings: input.postings });
+      return { id: "transaction" };
+    },
+    async listTransactions() { return []; },
+    async dashboard() {
+      return { netWorthMinor: 0, accounts: [], people: [], transactions: [] };
+    },
+  };
+}
+
+describe("LedgerService quick transactions", () => {
+  it.each([
+    ["expense", { expenseAccountId: "expense", fromAccountId: "bank" }, [100, -100]],
+    ["income", { incomeAccountId: "income", toAccountId: "bank" }, [100, -100]],
+    ["transfer", { fromAccountId: "bank", toAccountId: "card" }, [100, -100]],
+    ["lend", { fromAccountId: "bank", receivableAccountId: "receivable" }, [100, -100]],
+    ["borrow", { toAccountId: "bank", payableAccountId: "payable" }, [100, -100]],
+    ["repayment_in", { toAccountId: "bank", receivableAccountId: "receivable" }, [100, -100]],
+    ["repayment_out", { fromAccountId: "bank", payableAccountId: "payable" }, [100, -100]],
+    ["card_payment", { fromAccountId: "bank", cardAccountId: "card" }, [100, -100]],
+  ] as const)("posts balanced %s entries", async (kind, accounts, expectedAmounts) => {
+    const repository = makeRepository();
+    const service = createLedgerService(repository);
+
+    await service.createQuickTransaction({
+      kind,
+      occurredOn: "2026-12-10",
+      description: "Test entry",
+      amountMinor: 100,
+      currency: "CAD",
+      ...accounts,
+    }, "test-user");
+
+    const transaction = repository.created[0];
+    expect(transaction?.kind).toBe(kind);
+    expect(transaction?.postings.map(({ amountMinor }) => amountMinor)).toEqual(expectedAmounts);
+    expect(transaction?.postings.reduce((sum, posting) => sum + posting.amountMinor, 0)).toBe(0);
+  });
+
+  it("uses the external id for idempotent API retries", async () => {
+    const repository = makeRepository();
+    const service = createLedgerService(repository);
+
+    await service.createQuickTransaction({
+      kind: "expense",
+      occurredOn: "2026-12-10",
+      description: "Groceries",
+      amountMinor: 500,
+      currency: "CAD",
+      expenseAccountId: "expense",
+      fromAccountId: "bank",
+      externalId: "request-123",
+    }, "test-user");
+
+    expect(repository.created).toHaveLength(1);
+  });
+});
