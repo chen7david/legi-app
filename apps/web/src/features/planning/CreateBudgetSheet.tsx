@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { X } from "lucide-react";
-import { currencySymbol, majorToMinor } from "../../lib/currency";
+import { CurrencyAmountInput } from "../../components/currency-amount-input";
+import { majorToMinor } from "../../lib/currency";
 import { useAccounts } from "../accounts/hooks/use-accounts";
 import { localISODate, useCreateBudget } from "./hooks/use-planning";
 
@@ -54,10 +55,13 @@ export function CreateBudgetSheet({ ledgerId, onClose }: { ledgerId: string; onC
             {categories.map((account) => <option key={account.id} value={account.id}>{account.name} · {account.currency}</option>)}
           </select>
         </label>
-        <label className="amount-field">
-          <span>Monthly limit</span>
-          <div><b>{currencySymbol(selected?.currency ?? "CAD")}</b><input autoFocus aria-label="Monthly limit" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" /></div>
-        </label>
+        <CurrencyAmountInput
+          currency={selected?.currency ?? "USD"}
+          value={amount}
+          onChange={setAmount}
+          label="Monthly limit"
+          autoFocus
+        />
         <label className="text-field"><span>Starts</span><input type="date" value={startsOn} onChange={(event) => setStartsOn(event.target.value)} /></label>
         <p className="helper-text">Spending already recorded in this category is included immediately. The limit repeats monthly.</p>
         {accountsQuery.error && <p className="form-error" role="alert">Could not load categories: {accountsQuery.error.message}</p>}

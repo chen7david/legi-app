@@ -44,12 +44,15 @@ export function createLedgerService(repository: LedgerRepository) {
     ensureCurrencyExchangeAccount: (currency: string) => repository.ensureCurrencyExchangeAccount(currency),
     createAccount: (input: AccountCreateInput) => repository.createAccount(input),
     updateAccount: (id: string, input: AccountUpdateInput) =>
-      repository.updateAccount(id, { name: input.name.trim() }),
+      repository.updateAccount(id, {
+        ...(input.name === undefined ? {} : { name: input.name.trim() }),
+        ...(input.currency === undefined ? {} : { currency: input.currency.toUpperCase() }),
+      }),
     archiveAccount: (id: string) => repository.archiveAccount(id),
     listPeople: () => repository.listPeople(),
     createPerson: (input: PersonCreateInput) => repository.createPerson({
       ...input,
-      currency: input.currency ?? "CAD",
+      currency: input.currency ?? "USD",
     }),
     listTransactions: () => repository.listTransactions(),
     listRecurringPayments: () => repository.listRecurringPayments(),

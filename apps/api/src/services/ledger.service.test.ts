@@ -23,7 +23,9 @@ function makeRepository(): LedgerRepository & {
     async listAccounts() { return accounts; },
     async ensureCurrencyExchangeAccount(currency) { return { id: `${currency.toLowerCase()}-exchange` }; },
     async createAccount() { return { id: "account" }; },
-    async updateAccount(id, input) { accountActions.push(`rename:${id}:${input.name}`); },
+    async updateAccount(id, input) {
+      accountActions.push(`update:${id}:${input.name ?? "unchanged"}:${input.currency ?? "unchanged"}`);
+    },
     async archiveAccount(id) { accountActions.push(`archive:${id}`); },
     async listPeople() { return []; },
     async createPerson() { return { id: "person", receivableAccountId: "receivable", payableAccountId: "payable" }; },
@@ -166,11 +168,11 @@ describe("LedgerService quick transactions", () => {
     const repository = makeRepository();
     const service = createLedgerService(repository);
 
-    await service.updateAccount("bank", { name: "  Main chequing  " });
+    await service.updateAccount("bank", { name: "  Main chequing  ", currency: "usd" });
     await service.archiveAccount("bank");
 
     expect(repository.accountActions).toEqual([
-      "rename:bank:Main chequing",
+      "update:bank:Main chequing:USD",
       "archive:bank",
     ]);
   });

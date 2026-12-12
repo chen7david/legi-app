@@ -32,7 +32,7 @@ export function App() {
   const [accountFormOpen, setAccountFormOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [theme, setTheme] = useState<Theme>(initialTheme);
-  const [displayCurrency, setDisplayCurrency] = useState("CAD");
+  const [displayCurrency, setDisplayCurrency] = useState("USD");
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -89,7 +89,6 @@ export function App() {
   if (onboardingFlag && transactionHistory.data?.length === 0) {
     return <Onboarding
       ledgerId={ledger.ledgerId}
-      reportingCurrency={ledger.reportingCurrency}
       theme={theme}
       onToggleTheme={toggleTheme}
       onDone={(openQuickAdd) => {
