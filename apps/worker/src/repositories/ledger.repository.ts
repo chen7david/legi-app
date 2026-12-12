@@ -22,6 +22,7 @@ export type LedgerPerson = {
   phone: string | null;
   notes: string | null;
   archivedAt: string | null;
+  currency: string;
   receivableAccountId: string;
   payableAccountId: string;
   owedToYouMinor: number;
@@ -51,14 +52,14 @@ export type CreateTransactionRecord = {
 };
 
 export type Dashboard = {
-  netWorthMinor: number;
   accounts: LedgerAccount[];
-  people: Array<Pick<LedgerPerson, "id" | "displayName" | "owedToYouMinor" | "youOweMinor">>;
-  transactions: Array<Pick<LedgerTransaction, "id" | "occurredOn" | "description" | "kind" | "status">>;
+  people: Array<Pick<LedgerPerson, "id" | "displayName" | "currency" | "owedToYouMinor" | "youOweMinor">>;
+  transactions: LedgerTransaction[];
 };
 
 export interface LedgerRepository {
   listAccounts(): Promise<LedgerAccount[]>;
+  ensureCurrencyExchangeAccount(currency: string): Promise<{ id: string }>;
   createAccount(input: AccountCreateInput): Promise<{ id: string }>;
   listPeople(): Promise<LedgerPerson[]>;
   createPerson(input: PersonCreateInput & { currency: string }): Promise<{
@@ -101,6 +102,10 @@ export class DurableObjectLedgerRepository implements LedgerRepository {
 
   listAccounts(): Promise<LedgerAccount[]> {
     return this.request("/accounts");
+  }
+
+  ensureCurrencyExchangeAccount(currency: string): Promise<{ id: string }> {
+    return this.request("/exchange-account", "POST", { currency });
   }
 
   createAccount(input: AccountCreateInput): Promise<{ id: string }> {

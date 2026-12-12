@@ -1,0 +1,37 @@
+import { CurrencySelect } from "../../components/currency-select";
+import { RateStatus } from "../../components/money";
+import type { FxRateSnapshot } from "../../lib/currency";
+
+export function More({
+  displayCurrency,
+  onChangeDisplayCurrency,
+  fxSnapshot,
+  onAddAccount,
+  onSignOut,
+  error,
+}: {
+  displayCurrency: string;
+  onChangeDisplayCurrency: (currency: string) => void;
+  fxSnapshot?: FxRateSnapshot | undefined;
+  onAddAccount: () => void;
+  onSignOut: () => void;
+  error: string;
+}) {
+  return (
+    <section className="screen">
+      <header className="page-heading"><div><p className="eyebrow">Preferences</p><h1>More</h1></div></header>
+      <div className="settings-section">
+        <div><h2>Display currency</h2><p>Original amounts stay in their account currency. This only changes the quiet converted view.</p></div>
+        <CurrencySelect value={displayCurrency} onChange={onChangeDisplayCurrency} />
+        <RateStatus snapshot={fxSnapshot} />
+      </div>
+      <div className="list-card settings-card">
+        <button className="list-row simple-row" onClick={onAddAccount}><span className="row-name"><b>Add account</b><small>Bring another account into view</small></span></button>
+        <div className="list-row simple-row"><span className="row-name"><b>Reports</b><small>Coming in the next release</small></span></div>
+        <button className="list-row simple-row" onClick={onSignOut}><span className="row-name"><b>Sign out</b><small>End this session securely</small></span></button>
+      </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <p className="settings-footnote">Display conversions use cached reference rates and are never written to your ledger.</p>
+    </section>
+  );
+}

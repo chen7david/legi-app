@@ -13,10 +13,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export type Dashboard = {
-  netWorthMinor: number;
   accounts: Account[];
-  people: Array<{ id: string; displayName: string; owedToYouMinor: number; youOweMinor: number }>;
-  transactions: Array<{ id: string; occurredOn: string; description: string; kind: string }>;
+  people: Array<{ id: string; displayName: string; currency: string; owedToYouMinor: number; youOweMinor: number }>;
+  transactions: Transaction[];
 };
 
 export type Account = {
@@ -34,10 +33,29 @@ export type Account = {
 export type Person = {
   id: string;
   displayName: string;
+  currency: string;
   receivableAccountId: string;
   payableAccountId: string;
   owedToYouMinor: number;
   youOweMinor: number;
+};
+
+export type TransactionPosting = {
+  accountId: string;
+  amountMinor: number;
+  currency: string;
+  memo?: string;
+};
+
+export type Transaction = {
+  id: string;
+  occurredOn: string;
+  description: string;
+  kind: string;
+  status: string;
+  source?: string;
+  createdAt?: string;
+  postings: TransactionPosting[];
 };
 
 export type Me = {
@@ -56,6 +74,7 @@ export type Me = {
 export const api = {
   me: () => request<Me>("/api/me"),
   authProviders: () => request<{ google: boolean }>("/api/auth/providers"),
+  fxRates: (base: string) => request<import("../lib/currency").FxRateSnapshot>(`/api/fx/rates?base=${encodeURIComponent(base)}`),
   dashboard: (ledgerId: string) => request<Dashboard>(`/api/ledgers/${ledgerId}/dashboard`),
   accounts: (ledgerId: string) => request<Account[]>(`/api/ledgers/${ledgerId}/accounts`),
   createAccount: (ledgerId: string, input: AccountCreateInput) => request<{ id: string }>(`/api/ledgers/${ledgerId}/accounts`, {
@@ -71,5 +90,5 @@ export const api = {
     method: "POST",
     body: JSON.stringify(input),
   }),
-  transactions: (ledgerId: string) => request<Array<{ id: string; occurredOn: string; description: string; kind: string }>>(`/api/ledgers/${ledgerId}/transactions`),
+  transactions: (ledgerId: string) => request<Transaction[]>(`/api/ledgers/${ledgerId}/transactions`),
 };

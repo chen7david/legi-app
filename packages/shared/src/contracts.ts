@@ -12,6 +12,7 @@ export const quickTransactionSchema = z.object({
   occurredOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isValidDate),
   description: z.string().trim().min(1).max(500),
   amountMinor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  destinationAmountMinor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   currency: z.string().length(3),
   fromAccountId: z.string().optional(),
   toAccountId: z.string().optional(),

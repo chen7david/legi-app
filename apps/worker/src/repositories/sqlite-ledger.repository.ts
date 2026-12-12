@@ -83,9 +83,24 @@ export class SqliteLedgerRepository implements LedgerRepository {
     return { id };
   }
 
+  async ensureCurrencyExchangeAccount(currency: string): Promise<{ id: string }> {
+    const existing = this.storage.sql.exec(
+      "SELECT id FROM accounts WHERE parent_id IS NOT NULL AND name='Currency Exchange' AND type='asset' AND currency=? LIMIT 1",
+      currency,
+    ).toArray()[0];
+    if (existing) return { id: String(existing.id) };
+
+    const now = new Date().toISOString();
+    const parentId = this.ensureParentAccount("Assets", "asset", currency, now);
+    const id = crypto.randomUUID();
+    this.insertSystemAccount(id, parentId, "Currency Exchange", "asset", currency, now);
+    return { id };
+  }
+
   async listPeople(): Promise<LedgerPerson[]> {
     return this.storage.sql.exec(
       `SELECT p.id,p.display_name AS displayName,p.email,p.phone,p.notes,p.archived_at AS archivedAt,
+              receivable.currency,
               receivable.id AS receivableAccountId,payable.id AS payableAccountId,
               COALESCE((
                 SELECT SUM(posting.amount_minor)
@@ -108,6 +123,7 @@ export class SqliteLedgerRepository implements LedgerRepository {
       phone: nullableString(row.phone),
       notes: nullableString(row.notes),
       archivedAt: nullableString(row.archivedAt),
+      currency: String(row.currency),
       receivableAccountId: String(row.receivableAccountId),
       payableAccountId: String(row.payableAccountId),
       owedToYouMinor: Number(row.owedToYouMinor),
@@ -182,27 +198,16 @@ export class SqliteLedgerRepository implements LedgerRepository {
     const accounts = await this.listAccounts();
     const people = await this.listPeople();
     const transactions = await this.listTransactions();
-    const netWorthMinor = accounts.reduce((total, account) => {
-      if (account.type === "asset") return total + account.balanceMinor;
-      if (account.type === "liability") return total - account.balanceMinor;
-      return total;
-    }, 0);
     return {
-      netWorthMinor,
       accounts,
-      people: people.map(({ id, displayName, owedToYouMinor, youOweMinor }) => ({
+      people: people.map(({ id, displayName, currency, owedToYouMinor, youOweMinor }) => ({
         id,
         displayName,
+        currency,
         owedToYouMinor,
         youOweMinor,
       })),
-      transactions: transactions.slice(0, 10).map(({ id, occurredOn, description, kind, status }) => ({
-        id,
-        occurredOn,
-        description,
-        kind,
-        status,
-      })),
+      transactions: transactions.slice(0, 10),
     };
   }
 

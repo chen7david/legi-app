@@ -8,6 +8,7 @@ function makeRepository(): LedgerRepository & {
   const created: Array<{ kind: string; postings: Array<{ accountId: string; amountMinor: number }> }> = [];
   const accounts: LedgerAccount[] = [
     { id: "bank", name: "Chequing", type: "asset", currency: "CAD", archivedAt: null, parentId: null, personId: null, isSystem: false, balanceMinor: 0 },
+    { id: "usd-bank", name: "US Savings", type: "asset", currency: "USD", archivedAt: null, parentId: null, personId: null, isSystem: false, balanceMinor: 0 },
     { id: "card", name: "Credit Card", type: "liability", currency: "CAD", archivedAt: null, parentId: null, personId: null, isSystem: true, balanceMinor: 0 },
     { id: "expense", name: "Groceries", type: "expense", currency: "CAD", archivedAt: null, parentId: null, personId: null, isSystem: true, balanceMinor: 0 },
     { id: "income", name: "Salary", type: "income", currency: "CAD", archivedAt: null, parentId: null, personId: null, isSystem: true, balanceMinor: 0 },
@@ -17,6 +18,7 @@ function makeRepository(): LedgerRepository & {
   return {
     created,
     async listAccounts() { return accounts; },
+    async ensureCurrencyExchangeAccount(currency) { return { id: `${currency.toLowerCase()}-exchange` }; },
     async createAccount() { return { id: "account" }; },
     async listPeople() { return []; },
     async createPerson() { return { id: "person", receivableAccountId: "receivable", payableAccountId: "payable" }; },
@@ -26,7 +28,7 @@ function makeRepository(): LedgerRepository & {
     },
     async listTransactions() { return []; },
     async dashboard() {
-      return { netWorthMinor: 0, accounts: [], people: [], transactions: [] };
+      return { accounts: [], people: [], transactions: [] };
     },
   };
 }
@@ -76,5 +78,28 @@ describe("LedgerService quick transactions", () => {
     }, "test-user");
 
     expect(repository.created).toHaveLength(1);
+  });
+
+  it("records both native amounts for a cross-currency transfer", async () => {
+    const repository = makeRepository();
+    const service = createLedgerService(repository);
+
+    await service.createQuickTransaction({
+      kind: "transfer",
+      occurredOn: "2026-12-12",
+      description: "Move to USD savings",
+      amountMinor: 10_000,
+      destinationAmountMinor: 6_970,
+      currency: "CAD",
+      fromAccountId: "bank",
+      toAccountId: "usd-bank",
+    }, "test-user");
+
+    expect(repository.created[0]?.postings).toEqual([
+      { accountId: "bank", amountMinor: -10_000, currency: "CAD" },
+      { accountId: "cad-exchange", amountMinor: 10_000, currency: "CAD" },
+      { accountId: "usd-exchange", amountMinor: -6_970, currency: "USD" },
+      { accountId: "usd-bank", amountMinor: 6_970, currency: "USD" },
+    ]);
   });
 });

@@ -37,6 +37,7 @@ export function createLedgerService(repository: LedgerRepository) {
   return {
     dashboard: () => repository.dashboard(),
     listAccounts: () => repository.listAccounts(),
+    ensureCurrencyExchangeAccount: (currency: string) => repository.ensureCurrencyExchangeAccount(currency),
     createAccount: (input: AccountCreateInput) => repository.createAccount(input),
     listPeople: () => repository.listPeople(),
     createPerson: (input: PersonCreateInput) => repository.createPerson({
@@ -48,6 +49,7 @@ export function createLedgerService(repository: LedgerRepository) {
     async createQuickTransaction(input: QuickTransactionInput, actorId: string): Promise<{ id: string }> {
       const accounts = await repository.listAccounts();
       const accountById = new Map(accounts.map((account) => [account.id, account]));
+      const additionalAccountCurrencies = new Map<string, string>();
       let postings: CreateTransactionRecord["postings"];
 
       if (input.kind === "opening_balance") {
@@ -69,11 +71,34 @@ export function createLedgerService(repository: LedgerRepository) {
           { accountId: equity.id, amountMinor: minorUnits(-accountAmount), currency: input.currency },
         ];
       } else {
-        const templateInput = templateInputFor(input, accountById);
-        postings = quickTransactionTemplate(templateInput).postings;
+        const source = input.fromAccountId ? accountById.get(input.fromAccountId) : undefined;
+        const destination = input.toAccountId ? accountById.get(input.toAccountId) : undefined;
+        if (input.kind === "transfer" && source && destination && source.currency !== destination.currency) {
+          if (!input.destinationAmountMinor) {
+            throw new LedgerApplicationError("DESTINATION_AMOUNT_REQUIRED", "Choose an amount to convert", 400);
+          }
+          const [sourceExchange, destinationExchange] = await Promise.all([
+            repository.ensureCurrencyExchangeAccount(source.currency),
+            repository.ensureCurrencyExchangeAccount(destination.currency),
+          ]);
+          additionalAccountCurrencies.set(sourceExchange.id, source.currency);
+          additionalAccountCurrencies.set(destinationExchange.id, destination.currency);
+          postings = [
+            { accountId: source.id, amountMinor: minorUnits(-input.amountMinor), currency: source.currency },
+            { accountId: sourceExchange.id, amountMinor: minorUnits(input.amountMinor), currency: source.currency },
+            { accountId: destinationExchange.id, amountMinor: minorUnits(-input.destinationAmountMinor), currency: destination.currency },
+            { accountId: destination.id, amountMinor: minorUnits(input.destinationAmountMinor), currency: destination.currency },
+          ];
+        } else {
+          const templateInput = templateInputFor(input, accountById);
+          postings = quickTransactionTemplate(templateInput).postings;
+        }
       }
 
-      validatePostings(postings, new Map(accounts.map((account) => [account.id, account.currency])));
+      validatePostings(postings, new Map([
+        ...accounts.map((account) => [account.id, account.currency] as const),
+        ...additionalAccountCurrencies,
+      ]));
       const source = input.externalId?.startsWith("api:") ? "api" : "manual";
       return repository.createTransaction({
         occurredOn: input.occurredOn,
