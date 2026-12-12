@@ -122,6 +122,7 @@ export function App() {
           displayCurrency={displayCurrency}
           fxSnapshot={fxRates.data}
           onAddAccount={() => setAccountFormOpen(true)}
+          onRecordExpense={() => openQuickAdd("expense")}
           onRecordIncome={() => openQuickAdd("income")}
           onEditAccount={setEditingAccount}
           onViewActivity={() => setTab("activity")}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, Landmark, X } from "lucide-react";
+import { ArrowRight, ArrowUpFromLine, Landmark, X } from "lucide-react";
 import type { Account } from "../../app/api";
 import type { QuickTransactionInput } from "@legi/shared";
 import { CurrencyAmountInput } from "../../components/currency-amount-input";
@@ -217,8 +217,12 @@ export function QuickAdd({
           autoFocus
         />
         {kind === "expense" && <>
-          <AccountSelect label="Category" value={selectedCategoryId} accounts={expenseAccounts} onChange={setCategoryAccountId} />
-          <AccountSelect label="Paid from" value={selectedFundingId} accounts={fundingAccounts} onChange={setFromAccountId} />
+          <div className="transaction-explainer">
+            <ArrowUpFromLine />
+            <div><b>Money leaving your ledger</b><p>This works like a card payment or withdrawal. Choose the account you paid from and the category; the merchant does not need a Legi account.</p></div>
+          </div>
+          <AccountSelect label="Paid from" value={selectedFundingId} accounts={fundingAccounts} onChange={setFromAccountId} placeholder="Choose the account you paid from" />
+          <AccountSelect label="Expense category" value={selectedCategoryId} accounts={expenseAccounts} onChange={setCategoryAccountId} placeholder="Choose an expense category" />
         </>}
         {kind === "income" && <>
           <div className="transaction-explainer">
