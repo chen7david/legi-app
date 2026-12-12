@@ -73,6 +73,7 @@ export type Transaction = {
 
 export type Me = {
   user: { id: string; name: string; email: string };
+  isAdmin: boolean;
   ledgers: Array<{
     tenantId: string;
     tenantName: string;
@@ -81,6 +82,27 @@ export type Me = {
     ledgerName: string;
     reportingCurrency: string;
     timezone: string;
+  }>;
+};
+
+export type AdminPeriod = "week" | "month" | "year";
+
+export type AdminDashboard = {
+  period: AdminPeriod;
+  generatedAt: string;
+  totalUsers: number;
+  activeUsers: number;
+  totalInvitations: number;
+  activeInvitations: number;
+  ledgers: number;
+  newUsers: Record<AdminPeriod, number>;
+  invitations: Record<AdminPeriod, number>;
+  acceptedInvitations: Record<AdminPeriod, number>;
+  series: Array<{
+    key: string;
+    label: string;
+    users: number;
+    invitations: number;
   }>;
 };
 
@@ -133,6 +155,7 @@ export type PlanningSnapshot = {
 
 export const api = {
   me: () => request<Me>("/api/me"),
+  adminDashboard: (period: AdminPeriod) => request<AdminDashboard>(`/api/admin/dashboard?period=${period}`),
   authProviders: () => request<{ google: boolean }>("/api/auth/providers"),
   fxRates: (base: string) => request<import("../lib/currency").FxRateSnapshot>(`/api/fx/rates?base=${encodeURIComponent(base)}`),
   dashboard: (ledgerId: string) => request<Dashboard>(`/api/ledgers/${ledgerId}/dashboard`),
