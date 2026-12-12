@@ -34,6 +34,10 @@ export class DurableObjectLedgerRepository implements LedgerRepository {
     return this.request("/exchange-account", "POST", { currency });
   }
 
+  ensureCategoryAccount(type: "income" | "expense", name: string, currency: string): Promise<{ id: string }> {
+    return this.request("/category-account", "POST", { type, name, currency });
+  }
+
   createAccount(input: AccountCreateInput): Promise<{ id: string }> {
     return this.request("/accounts", "POST", input);
   }
