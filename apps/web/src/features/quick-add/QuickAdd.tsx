@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, X } from "lucide-react";
+import { ArrowRight, Landmark, X } from "lucide-react";
 import type { Account } from "../../app/api";
 import type { QuickTransactionInput } from "@legi/shared";
 import { CurrencyAmountInput } from "../../components/currency-amount-input";
@@ -10,7 +10,7 @@ import { useAccounts } from "../accounts/hooks/use-accounts";
 import { usePeople } from "../people/hooks/use-people";
 import { useQuickTransaction } from "./hooks/use-quick-transaction";
 
-type QuickKind = Extract<QuickTransactionInput["kind"], "expense" | "income" | "transfer" | "lend" | "borrow">;
+export type QuickKind = Extract<QuickTransactionInput["kind"], "expense" | "income" | "transfer" | "lend" | "borrow">;
 
 const quickKinds: QuickKind[] = ["expense", "income", "transfer", "lend", "borrow"];
 
@@ -51,14 +51,16 @@ export function QuickAdd({
   ledgerId,
   displayCurrency,
   fxSnapshot,
+  initialKind = "expense",
   onClose,
 }: {
   ledgerId: string;
   displayCurrency: string;
   fxSnapshot?: FxRateSnapshot | undefined;
+  initialKind?: QuickKind;
   onClose: () => void;
 }) {
-  const [kind, setKind] = useState<QuickKind>("expense");
+  const [kind, setKind] = useState<QuickKind>(initialKind);
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [fromAccountId, setFromAccountId] = useState("");
@@ -149,7 +151,7 @@ export function QuickAdd({
       input.fromAccountId = selectedFundingId;
     } else if (kind === "income") {
       if (!selectedIncomeId || !selectedDestinationId) {
-        setError("Choose an income source and destination account.");
+        setError("Choose where the income landed and an income category.");
         return;
       }
       input.incomeAccountId = selectedIncomeId;
@@ -219,8 +221,12 @@ export function QuickAdd({
           <AccountSelect label="Paid from" value={selectedFundingId} accounts={fundingAccounts} onChange={setFromAccountId} />
         </>}
         {kind === "income" && <>
-          <AccountSelect label="Income source" value={selectedIncomeId} accounts={incomeAccounts} onChange={setIncomeAccountId} />
-          <AccountSelect label="Received into" value={selectedDestinationId} accounts={assetAccounts} onChange={setToAccountId} />
+          <div className="transaction-explainer">
+            <Landmark />
+            <div><b>Money arriving from outside</b><p>This works like a deposit. The payer does not need a Legi account, and you do not need access to their account.</p></div>
+          </div>
+          <AccountSelect label="Deposit into" value={selectedDestinationId} accounts={assetAccounts} onChange={setToAccountId} placeholder="Choose where the money landed" />
+          <AccountSelect label="Income category" value={selectedIncomeId} accounts={incomeAccounts} onChange={setIncomeAccountId} placeholder="Choose an income category" />
         </>}
         {kind === "transfer" && <>
           <div className="transfer-panels">
@@ -253,8 +259,12 @@ export function QuickAdd({
           />
         </>}
         <label className="text-field">
-          <span>Note</span>
-          <input value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What was it for?" />
+          <span>{descriptionLabel(kind)}</span>
+          <input
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            placeholder={descriptionPlaceholder(kind)}
+          />
         </label>
         {accountsQuery.error && <p className="form-error" role="alert">Could not load accounts: {accountsQuery.error.message}</p>}
         {peopleQuery.error && <p className="form-error" role="alert">Could not load people: {peopleQuery.error.message}</p>}
@@ -273,20 +283,34 @@ function AccountSelect({
   accounts,
   onChange,
   hideLabel = false,
+  placeholder = "Choose an account",
 }: {
   label: string;
   value: string;
   accounts: Account[];
   onChange: (id: string) => void;
   hideLabel?: boolean;
+  placeholder?: string;
 }) {
   return (
     <label className={`text-field ${hideLabel ? "compact-field" : ""}`}>
       {!hideLabel && <span>{label}</span>}
       <select className="select-field" value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="">Choose an account</option>
+        <option value="">{placeholder}</option>
         {accounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {account.currency}</option>)}
       </select>
     </label>
   );
+}
+
+function descriptionLabel(kind: QuickKind): string {
+  if (kind === "income") return "Paid by / note";
+  if (kind === "expense") return "Merchant / note";
+  return "Note";
+}
+
+function descriptionPlaceholder(kind: QuickKind): string {
+  if (kind === "income") return "Who paid you? e.g. Acme Corp or payroll";
+  if (kind === "expense") return "Who did you pay?";
+  return "What was it for?";
 }
