@@ -1,4 +1,4 @@
-const CACHE = "legi-shell-v1";
+const CACHE = "legi-shell-v2";
 const SHELL = ["/", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
