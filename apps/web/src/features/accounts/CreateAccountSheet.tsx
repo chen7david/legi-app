@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { X } from "lucide-react";
+import { CurrencyAmountInput } from "../../components/currency-amount-input";
 import { CurrencySelect } from "../../components/currency-select";
 import { majorToMinor } from "../../lib/currency";
 import { useAccounts, useCreateAccount } from "./hooks/use-accounts";
@@ -7,7 +8,7 @@ import { useAccounts, useCreateAccount } from "./hooks/use-accounts";
 export function CreateAccountSheet({ ledgerId, onClose }: { ledgerId: string; onClose: () => void }) {
   const [name, setName] = useState("");
   const [type, setType] = useState<"asset" | "liability" | "income" | "expense">("asset");
-  const [currency, setCurrency] = useState("CAD");
+  const [currency, setCurrency] = useState("USD");
   const [openingBalance, setOpeningBalance] = useState("");
   const [error, setError] = useState("");
   const accounts = useAccounts(ledgerId);
@@ -55,7 +56,12 @@ export function CreateAccountSheet({ ledgerId, onClose }: { ledgerId: string; on
           </select>
         </label>
         <CurrencySelect value={currency} onChange={setCurrency} />
-        {(type === "asset" || type === "liability") && <label className="text-field"><span>Opening balance (optional)</span><input inputMode="decimal" value={openingBalance} onChange={(event) => setOpeningBalance(event.target.value)} placeholder="0.00" /></label>}
+        {(type === "asset" || type === "liability") && <CurrencyAmountInput
+          currency={currency}
+          value={openingBalance}
+          onChange={setOpeningBalance}
+          label="Opening balance (optional)"
+        />}
         {accounts.error && <p className="form-error" role="alert">Could not load account groups: {accounts.error.message}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="save-button" disabled={createAccount.isPending || accounts.isLoading} onClick={() => void save()}>{createAccount.isPending ? "Saving…" : "Create account"}</button>

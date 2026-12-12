@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Trash2, X } from "lucide-react";
 import type { Account } from "../../app/api";
+import { CurrencySelect } from "../../components/currency-select";
 import { CurrencyBadge } from "../../components/money";
 import { useArchiveAccount, useUpdateAccount } from "./hooks/use-accounts";
 
@@ -16,19 +17,20 @@ export function EditAccountSheet({
   onClose: () => void;
 }) {
   const [name, setName] = useState(account.name);
+  const [currency, setCurrency] = useState(account.currency);
   const [error, setError] = useState("");
   const updateAccount = useUpdateAccount(ledgerId);
   const archiveAccount = useArchiveAccount(ledgerId);
   const canManage = account.personId === null && !protectedAccountNames.has(account.name);
 
-  async function rename(): Promise<void> {
+  async function save(): Promise<void> {
     if (!name.trim()) {
       setError("Enter an account name.");
       return;
     }
     setError("");
     try {
-      await updateAccount.mutateAsync({ id: account.id, input: { name: name.trim() } });
+      await updateAccount.mutateAsync({ id: account.id, input: { name: name.trim(), currency } });
       onClose();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to rename this account.");
@@ -55,10 +57,11 @@ export function EditAccountSheet({
           <CurrencyBadge currency={account.currency} />
         </div>
         <label className="text-field"><span>Account name</span><input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Everyday account" /></label>
-        <p className="helper-text">Use a name that distinguishes this account, such as “Checking ··1842” or “Travel savings”.</p>
+        <CurrencySelect value={currency} onChange={setCurrency} />
+        <p className="helper-text">Currency can be changed until this account has activity. After that, remove and recreate the account if the currency is wrong.</p>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="save-button" disabled={updateAccount.isPending || !canManage} onClick={() => void rename()}>
-          {updateAccount.isPending ? "Saving…" : "Save name"}
+        <button className="save-button" disabled={updateAccount.isPending || !canManage} onClick={() => void save()}>
+          {updateAccount.isPending ? "Saving…" : "Save account"}
         </button>
         {canManage && (
           <button className="danger-text-button" disabled={archiveAccount.isPending} onClick={() => void remove()}>

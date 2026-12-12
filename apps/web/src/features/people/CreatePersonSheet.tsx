@@ -6,7 +6,7 @@ import { useCreatePerson } from "./hooks/use-people";
 export function CreatePersonSheet({ ledgerId, onClose }: { ledgerId: string; onClose: () => void }) {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
-  const [currency, setCurrency] = useState("CAD");
+  const [currency, setCurrency] = useState("USD");
   const [error, setError] = useState("");
   const createPerson = useCreatePerson(ledgerId);
 

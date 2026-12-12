@@ -2,9 +2,10 @@ import { useState } from "react";
 import { ArrowRight, X } from "lucide-react";
 import type { Account } from "../../app/api";
 import type { QuickTransactionInput } from "@legi/shared";
+import { CurrencyAmountInput } from "../../components/currency-amount-input";
 import { CurrencyBadge, TransferRate } from "../../components/money";
 import type { FxRateSnapshot } from "../../lib/currency";
-import { convertMinor, currencySymbol, formatMoney, majorToMinor } from "../../lib/currency";
+import { convertMinor, formatMoney, majorToMinor } from "../../lib/currency";
 import { useAccounts } from "../accounts/hooks/use-accounts";
 import { usePeople } from "../people/hooks/use-people";
 import { useQuickTransaction } from "./hooks/use-quick-transaction";
@@ -74,21 +75,25 @@ export function QuickAdd({
     .filter((account) => !["Receivables", "Currency Exchange"].includes(account.name));
   const fundingAccounts = accountOptions(accounts, ["asset", "liability"])
     .filter((account) => !["Receivables", "Payables", "Currency Exchange"].includes(account.name));
-  const expenseAccounts = accountOptions(accounts, ["expense"]);
-  const incomeAccounts = accountOptions(accounts, ["income"]);
+  const allExpenseAccounts = accountOptions(accounts, ["expense"]);
+  const allIncomeAccounts = accountOptions(accounts, ["income"]);
   const people = peopleQuery.data ?? [];
   const defaultFunding = fundingAccounts.find((account) => account.name === "Chequing") ?? assetAccounts[0];
   const selectedFundingId = fromAccountId || defaultFunding?.id || "";
   const defaultDestination = assetAccounts.find((account) => account.name === "Chequing") ?? assetAccounts[0];
   const selectedDestinationId = toAccountId || defaultDestination?.id || "";
-  const defaultCategory = expenseAccounts.find((account) => account.name === "Other");
-  const selectedCategoryId = categoryAccountId || defaultCategory?.id || "";
-  const defaultIncome = incomeAccounts.find((account) => account.name === "Other Income") ?? incomeAccounts[0];
-  const selectedIncomeId = incomeAccountId || defaultIncome?.id || "";
   const rates = fxSnapshot?.rates ?? {};
 
   const sourcePreview = accounts.find((item) => item.id === selectedFundingId);
   const destinationPreview = accounts.find((item) => item.id === selectedDestinationId);
+  const expenseAccounts = allExpenseAccounts.filter((account) => account.currency === sourcePreview?.currency);
+  const incomeAccounts = allIncomeAccounts.filter((account) => account.currency === destinationPreview?.currency);
+  const offeredCategory = expenseAccounts.find((account) => account.id === categoryAccountId);
+  const defaultCategory = expenseAccounts.find((account) => account.name === "Other") ?? expenseAccounts[0];
+  const selectedCategoryId = offeredCategory?.id ?? defaultCategory?.id ?? "";
+  const offeredIncome = incomeAccounts.find((account) => account.id === incomeAccountId);
+  const defaultIncome = incomeAccounts.find((account) => account.name === "Other Income") ?? incomeAccounts[0];
+  const selectedIncomeId = offeredIncome?.id ?? defaultIncome?.id ?? "";
   const previewMinor = Number.isFinite(Number(amount)) && sourcePreview
     ? majorToMinor(Number(amount), sourcePreview.currency)
     : null;
@@ -201,10 +206,14 @@ export function QuickAdd({
             </button>
           ))}
         </div>
-        <label className="amount-field">
-          <span>Amount {sourcePreview && <CurrencyBadge currency={sourcePreview.currency} />}</span>
-          <div><b>{currencySymbol(sourcePreview?.currency ?? "CAD")}</b><input aria-label="Amount" inputMode="decimal" autoFocus value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" /></div>
-        </label>
+        <CurrencyAmountInput
+          currency={sourcePreview?.currency ?? "USD"}
+          value={amount}
+          onChange={setAmount}
+          label="Amount"
+          variant="hero"
+          autoFocus
+        />
         {kind === "expense" && <>
           <AccountSelect label="Category" value={selectedCategoryId} accounts={expenseAccounts} onChange={setCategoryAccountId} />
           <AccountSelect label="Paid from" value={selectedFundingId} accounts={fundingAccounts} onChange={setFromAccountId} />

@@ -2,7 +2,8 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import type { RecurringCadence } from "@legi/shared";
 import type { Account } from "../../app/api";
-import { currencySymbol, majorToMinor } from "../../lib/currency";
+import { CurrencyAmountInput } from "../../components/currency-amount-input";
+import { majorToMinor } from "../../lib/currency";
 import { useAccounts } from "../accounts/hooks/use-accounts";
 import { localISODate, useCreateRecurringPayment } from "./hooks/use-planning";
 
@@ -69,10 +70,12 @@ export function CreateRecurringSheet({ ledgerId, onClose }: { ledgerId: string; 
       <section className="quick-sheet planning-sheet" role="dialog" aria-modal="true" aria-labelledby="recurring-title">
         <header><div><p className="eyebrow">Scheduled expense</p><h2 id="recurring-title">Add recurring payment</h2></div><button className="icon-button" aria-label="Close" onClick={onClose}><X /></button></header>
         <label className="text-field"><span>Name</span><input autoFocus value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Rent, hydro, phone…" /></label>
-        <label className="amount-field">
-          <span>Amount</span>
-          <div><b>{currencySymbol(selectedCategory?.currency ?? "CAD")}</b><input aria-label="Amount" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" /></div>
-        </label>
+        <CurrencyAmountInput
+          currency={selectedCategory?.currency ?? "USD"}
+          value={amount}
+          onChange={setAmount}
+          label="Amount"
+        />
         <div className="planning-form-grid">
           <label className="text-field"><span>Repeats</span>
             <select className="select-field" value={cadence} onChange={(event) => setCadence(event.target.value as RecurringCadence)}>

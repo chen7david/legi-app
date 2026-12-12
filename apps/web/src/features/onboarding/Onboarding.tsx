@@ -1,33 +1,33 @@
 import { useState } from "react";
 import { Plus, Trash2, WalletCards } from "lucide-react";
 import { BrandMark, ThemeToggle } from "../../components/brand";
+import { CurrencyAmountInput } from "../../components/currency-amount-input";
 import { useAccounts, useCreateAccount } from "../accounts/hooks/use-accounts";
-import { majorToMinor } from "../../lib/currency";
+import { currencyOptions, majorToMinor } from "../../lib/currency";
 import type { Theme } from "../../lib/theme";
 
 type AccountDraft = {
   key: number;
   name: string;
   type: "asset" | "liability";
+  currency: string;
   balance: string;
 };
 
 export function Onboarding({
   ledgerId,
-  reportingCurrency,
   theme,
   onToggleTheme,
   onDone,
 }: {
   ledgerId: string;
-  reportingCurrency: string;
   theme: Theme;
   onToggleTheme: () => void;
   onDone: (openQuickAdd?: boolean) => void;
 }) {
   const [step, setStep] = useState(1);
   const [drafts, setDrafts] = useState<AccountDraft[]>([
-    { key: 1, name: "", type: "asset", balance: "" },
+    { key: 1, name: "", type: "asset", currency: "USD", balance: "" },
   ]);
   const [createdKeys, setCreatedKeys] = useState<Set<number>>(new Set());
   const [error, setError] = useState("");
@@ -49,7 +49,7 @@ export function Onboarding({
           );
           if (!parent) throw new Error("The account group is unavailable.");
           const amountMinor = draft.balance.trim()
-            ? majorToMinor(Number(draft.balance), reportingCurrency)
+            ? majorToMinor(Number(draft.balance), draft.currency)
             : undefined;
           if (amountMinor === null) {
             throw new Error(`Enter a valid starting balance for ${draft.name}.`);
@@ -57,7 +57,7 @@ export function Onboarding({
           await createAccount.mutateAsync({
             name: draft.name.trim(),
             type: draft.type,
-            currency: reportingCurrency,
+            currency: draft.currency,
             parentId: parent.id,
             ...(amountMinor === undefined || amountMinor === 0 ? {} : { openingBalanceMinor: amountMinor }),
           });
@@ -92,7 +92,18 @@ export function Onboarding({
                       <option value="liability">Money I owe</option>
                     </select>
                   </label>
-                  <label><span>Starting balance</span><input inputMode="decimal" value={draft.balance} onChange={(event) => updateDraft(draft.key, { balance: event.target.value.replace(/[^0-9.-]/g, "") })} placeholder={`${reportingCurrency} 0.00`} /></label>
+                  <label><span>Currency</span>
+                    <select value={draft.currency} onChange={(event) => updateDraft(draft.key, { currency: event.target.value, balance: "" })}>
+                      {currencyOptions().map((option) => <option key={option.code} value={option.code}>{option.code}</option>)}
+                    </select>
+                  </label>
+                  <CurrencyAmountInput
+                    currency={draft.currency}
+                    value={draft.balance}
+                    onChange={(balance) => updateDraft(draft.key, { balance })}
+                    label="Starting balance"
+                    ariaLabel={`Starting balance for account ${index + 1}`}
+                  />
                 </div>
                 {drafts.length > 1 && <button className="subtle-icon-button" aria-label={`Remove account ${index + 1}`} onClick={() => removeDraft(draft.key)}><Trash2 /></button>}
               </div>
@@ -112,7 +123,7 @@ export function Onboarding({
   );
 
   function addDraft(): void {
-    setDrafts((current) => [...current, { key: Date.now(), name: "", type: "asset", balance: "" }]);
+    setDrafts((current) => [...current, { key: Date.now(), name: "", type: "asset", currency: "USD", balance: "" }]);
   }
 
   function removeDraft(key: number): void {

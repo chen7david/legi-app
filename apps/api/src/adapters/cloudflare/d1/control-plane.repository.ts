@@ -39,7 +39,7 @@ export class D1ControlPlaneRepository {
       ).bind(membershipId, userId, now, slug),
       this.database.prepare(
         `INSERT INTO ledgers (id,tenant_id,name,reporting_currency,timezone,created_at)
-         SELECT ?,tenant.id,'Personal','CAD','America/Toronto',?
+        SELECT ?,tenant.id,'Personal','USD','America/Toronto',?
          FROM tenants tenant
          WHERE tenant.slug=?
            AND NOT EXISTS (SELECT 1 FROM ledgers WHERE tenant_id=tenant.id)`,
