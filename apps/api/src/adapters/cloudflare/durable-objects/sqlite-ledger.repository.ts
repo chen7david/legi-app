@@ -122,6 +122,31 @@ export class SqliteLedgerRepository implements LedgerRepository {
     return { id };
   }
 
+  async ensureCategoryAccount(type: "income" | "expense", name: string, currency: string): Promise<{ id: string }> {
+    const existing = this.storage.sql.exec(
+      "SELECT id,archived_at AS archivedAt FROM accounts WHERE parent_id IS NOT NULL AND type=? AND name=? AND currency=? LIMIT 1",
+      type,
+      name,
+      currency,
+    ).toArray()[0];
+    if (existing) {
+      if (existing.archivedAt) {
+        this.storage.sql.exec(
+          "UPDATE accounts SET archived_at=NULL,updated_at=?,version=version+1 WHERE id=?",
+          new Date().toISOString(),
+          existing.id,
+        );
+      }
+      return { id: String(existing.id) };
+    }
+    const now = new Date().toISOString();
+    const groupName = type === "income" ? "Income" : "Expenses";
+    const parentId = ensureParentAccount(this.storage, groupName, type, currency, now);
+    const id = crypto.randomUUID();
+    insertSystemAccount(this.storage, id, parentId, name, type, currency, now);
+    return { id };
+  }
+
   async listPeople(): Promise<LedgerPerson[]> {
     return this.storage.sql.exec(
       `SELECT p.id,p.display_name AS displayName,p.email,p.phone,p.notes,p.archived_at AS archivedAt,

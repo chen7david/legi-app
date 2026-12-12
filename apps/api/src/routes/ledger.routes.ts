@@ -36,6 +36,14 @@ export function createLedgerRoutes(controller: LedgerController): Hono {
   routes.get("/accounts", async (context) => context.json(await controller.listAccounts()));
   routes.post("/exchange-account", zValidator("json", z.object({ currency: z.string().length(3) }), validationError), async (context) =>
     context.json(await controller.ensureCurrencyExchangeAccount(context.req.valid("json").currency.toUpperCase())));
+  routes.post("/category-account", zValidator("json", z.object({
+    type: z.enum(["income", "expense"]),
+    name: z.string().trim().min(1).max(100),
+    currency: z.string().length(3),
+  }), validationError), async (context) => {
+    const input = context.req.valid("json");
+    return context.json(await controller.ensureCategoryAccount(input.type, input.name, input.currency.toUpperCase()));
+  });
   routes.post("/accounts", zValidator("json", accountCreateSchema, validationError), async (context) =>
     context.json(await controller.createAccount(context.req.valid("json")), 201));
   routes.patch("/accounts/:id", zValidator("json", accountUpdateSchema, validationError), async (context) => {

@@ -88,6 +88,9 @@ export function QuickAdd({
 
   const sourcePreview = accounts.find((item) => item.id === selectedFundingId);
   const destinationPreview = accounts.find((item) => item.id === selectedDestinationId);
+  const amountCurrency = kind === "income" || kind === "borrow"
+    ? destinationPreview?.currency
+    : sourcePreview?.currency;
   const expenseAccounts = allExpenseAccounts.filter((account) => account.currency === sourcePreview?.currency);
   const incomeAccounts = allIncomeAccounts.filter((account) => account.currency === destinationPreview?.currency);
   const offeredCategory = expenseAccounts.find((account) => account.id === categoryAccountId);
@@ -143,18 +146,18 @@ export function QuickAdd({
     };
 
     if (kind === "expense") {
-      if (!selectedCategoryId) {
-        setError("Choose an expense category.");
+      if (!selectedFundingId) {
+        setError("Choose the account you paid from.");
         return;
       }
-      input.expenseAccountId = selectedCategoryId;
+      if (selectedCategoryId) input.expenseAccountId = selectedCategoryId;
       input.fromAccountId = selectedFundingId;
     } else if (kind === "income") {
-      if (!selectedIncomeId || !selectedDestinationId) {
-        setError("Choose where the income landed and an income category.");
+      if (!selectedDestinationId) {
+        setError("Choose where the income landed.");
         return;
       }
-      input.incomeAccountId = selectedIncomeId;
+      if (selectedIncomeId) input.incomeAccountId = selectedIncomeId;
       input.toAccountId = selectedDestinationId;
     } else if (kind === "transfer") {
       if (!selectedFundingId || !selectedDestinationId || selectedFundingId === selectedDestinationId) {
@@ -209,7 +212,7 @@ export function QuickAdd({
           ))}
         </div>
         <CurrencyAmountInput
-          currency={sourcePreview?.currency ?? "USD"}
+          currency={amountCurrency ?? "USD"}
           value={amount}
           onChange={setAmount}
           label="Amount"
@@ -223,6 +226,7 @@ export function QuickAdd({
           </div>
           <AccountSelect label="Paid from" value={selectedFundingId} accounts={fundingAccounts} onChange={setFromAccountId} placeholder="Choose the account you paid from" />
           <AccountSelect label="Expense category" value={selectedCategoryId} accounts={expenseAccounts} onChange={setCategoryAccountId} placeholder="Choose an expense category" />
+          {!expenseAccounts.length && sourcePreview && <p className="field-hint">Other ({sourcePreview.currency}) will be created automatically.</p>}
         </>}
         {kind === "income" && <>
           <div className="transaction-explainer">
@@ -231,6 +235,7 @@ export function QuickAdd({
           </div>
           <AccountSelect label="Deposit into" value={selectedDestinationId} accounts={assetAccounts} onChange={setToAccountId} placeholder="Choose where the money landed" />
           <AccountSelect label="Income category" value={selectedIncomeId} accounts={incomeAccounts} onChange={setIncomeAccountId} placeholder="Choose an income category" />
+          {!incomeAccounts.length && destinationPreview && <p className="field-hint">Other Income ({destinationPreview.currency}) will be created automatically.</p>}
         </>}
         {kind === "transfer" && <>
           <div className="transfer-panels">

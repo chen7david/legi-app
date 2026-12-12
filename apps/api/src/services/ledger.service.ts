@@ -42,6 +42,8 @@ export function createLedgerService(repository: LedgerRepository) {
     dashboard: () => repository.dashboard(),
     listAccounts: () => repository.listAccounts(),
     ensureCurrencyExchangeAccount: (currency: string) => repository.ensureCurrencyExchangeAccount(currency),
+    ensureCategoryAccount: (type: "income" | "expense", name: string, currency: string) =>
+      repository.ensureCategoryAccount(type, name, currency.toUpperCase()),
     createAccount: (input: AccountCreateInput) => repository.createAccount(input),
     updateAccount: (id: string, input: AccountUpdateInput) =>
       repository.updateAccount(id, {
@@ -112,6 +114,41 @@ export function createLedgerService(repository: LedgerRepository) {
       const accountById = new Map(accounts.map((account) => [account.id, account]));
       const additionalAccountCurrencies = new Map<string, string>();
       let postings: CreateTransactionRecord["postings"];
+      let expenseAccountId = input.expenseAccountId;
+      let incomeAccountId = input.incomeAccountId;
+
+      if (input.kind === "expense" && !expenseAccountId
+        && !findDefaultAccount(accountById, "expense", "Other", input.currency)) {
+        expenseAccountId = (await repository.ensureCategoryAccount("expense", "Other", input.currency)).id;
+        accountById.set(expenseAccountId, {
+          id: expenseAccountId,
+          parentId: "",
+          name: "Other",
+          type: "expense",
+          currency: input.currency,
+          personId: null,
+          isSystem: true,
+          archivedAt: null,
+          balanceMinor: 0,
+        });
+        additionalAccountCurrencies.set(expenseAccountId, input.currency);
+      }
+      if (input.kind === "income" && !incomeAccountId
+        && !findDefaultAccount(accountById, "income", "Other Income", input.currency)) {
+        incomeAccountId = (await repository.ensureCategoryAccount("income", "Other Income", input.currency)).id;
+        accountById.set(incomeAccountId, {
+          id: incomeAccountId,
+          parentId: "",
+          name: "Other Income",
+          type: "income",
+          currency: input.currency,
+          personId: null,
+          isSystem: true,
+          archivedAt: null,
+          balanceMinor: 0,
+        });
+        additionalAccountCurrencies.set(incomeAccountId, input.currency);
+      }
 
       if (input.kind === "opening_balance") {
         const account = requireAccount(accountById, input.accountId, "Choose an account for the opening balance");
@@ -151,7 +188,11 @@ export function createLedgerService(repository: LedgerRepository) {
             { accountId: destination.id, amountMinor: minorUnits(input.destinationAmountMinor), currency: destination.currency },
           ];
         } else {
-          const templateInput = templateInputFor(input, accountById);
+          const templateInput = templateInputFor({
+            ...input,
+            ...(expenseAccountId ? { expenseAccountId } : {}),
+            ...(incomeAccountId ? { incomeAccountId } : {}),
+          }, accountById);
           postings = quickTransactionTemplate(templateInput).postings;
         }
       }
