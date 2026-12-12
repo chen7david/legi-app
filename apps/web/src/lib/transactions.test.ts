@@ -13,6 +13,7 @@ const transaction = (kind: string): Transaction => ({
   description: "Move money",
   kind,
   status: "posted",
+  externalId: null,
   dueOn: null,
   loanInterestBps: null,
   loanFeeMinor: null,
