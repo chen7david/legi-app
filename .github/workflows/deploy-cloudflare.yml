@@ -1,0 +1,119 @@
+name: Deploy Cloudflare
+
+on:
+  push:
+    branches: [staging, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Resolve environment
+    runs-on: ubuntu-latest
+    outputs:
+      environment: ${{ steps.environment.outputs.environment }}
+    steps:
+      - name: Map branch to environment
+        id: environment
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          case "$REF" in
+            refs/heads/staging) echo "environment=staging" >> "$GITHUB_OUTPUT" ;;
+            refs/heads/main) echo "environment=production" >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "::error::Cloudflare deploys run only from staging or main, not $REF"
+              exit 1
+              ;;
+          esac
+
+  quality:
+    name: Quality gate
+    needs: resolve
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy ${{ needs.resolve.outputs.environment }}
+    needs: [resolve, quality]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: ${{ needs.resolve.outputs.environment }}
+      url: ${{ vars.APP_URL }}
+    concurrency:
+      group: cloudflare-${{ needs.resolve.outputs.environment }}
+      cancel-in-progress: false
+    env:
+      DEPLOY_ENV: ${{ needs.resolve.outputs.environment }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      APP_URL: ${{ vars.APP_URL }}
+      D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+      BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      WORKER_NAME: ${{ needs.resolve.outputs.environment == 'production' && 'legi' || 'legi-staging' }}
+      D1_DATABASE_NAME: ${{ needs.resolve.outputs.environment == 'production' && 'legi-control' || 'legi-control-staging' }}
+      R2_BUCKET_NAME: ${{ needs.resolve.outputs.environment == 'production' && 'legi-attachments' || 'legi-attachments-staging' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.21.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+      - name: Validate deployment configuration
+        run: |
+          set -euo pipefail
+          for name in CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN APP_URL D1_DATABASE_ID BETTER_AUTH_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::$name is not configured for the $DEPLOY_ENV GitHub environment"
+              exit 1
+            fi
+          done
+          case "$APP_URL" in
+            https://*) ;;
+            *)
+              echo "::error::APP_URL must be the public HTTPS origin, without a trailing slash"
+              exit 1
+              ;;
+          esac
+
+      - name: Render Wrangler config
+        run: node scripts/render-wrangler-config.mjs
+
+      - name: Apply D1 migrations
+        working-directory: apps/worker
+        run: pnpm exec wrangler d1 migrations apply "$D1_DATABASE_NAME" --remote --config wrangler.generated.jsonc
+
+      - name: Deploy Worker
+        working-directory: apps/worker
+        run: pnpm exec wrangler deploy --config wrangler.generated.jsonc
+
+      - name: Synchronize Worker secrets
+        working-directory: apps/worker
+        run: |
+          set -euo pipefail
+          for name in BETTER_AUTH_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do
+            printf '%s' "${!name}" | pnpm exec wrangler secret put "$name" --config wrangler.generated.jsonc
+          done
+
+      - name: Smoke test deployment
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          set -euo pipefail
+          base_url="${APP_URL%/}"
+          curl --fail --silent --show-error --retry 8 --retry-connrefused --retry-delay 2 \
+            "$base_url/api/health" | jq -e '.status == "ok" and .service == "legi"' > /dev/null
+          curl --fail --silent --show-error --retry 8 --retry-connrefused --retry-delay 2 \
+            "$base_url/api/auth/providers" | jq -e '.google == true' > /dev/null
+          echo "Deployed $DEPLOY_ENV to $base_url"

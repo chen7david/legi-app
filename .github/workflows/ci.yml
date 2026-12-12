@@ -2,12 +2,15 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [staging]
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
-  test:
+  quality:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -21,3 +24,14 @@ jobs:
       - run: pnpm test
       - run: pnpm typecheck
       - run: pnpm build
+      - name: Validate Worker deployment artifact
+        env:
+          WORKER_NAME: legi-ci
+          APP_URL: https://legi-ci.example.com
+          D1_DATABASE_NAME: legi-control-ci
+          D1_DATABASE_ID: 00000000-0000-0000-0000-000000000000
+          R2_BUCKET_NAME: legi-attachments-ci
+        run: |
+          node scripts/render-wrangler-config.mjs
+          cd apps/worker
+          pnpm exec wrangler deploy --dry-run --config wrangler.generated.jsonc --outdir "$RUNNER_TEMP/legi-worker"

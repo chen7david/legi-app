@@ -120,7 +120,10 @@ export class DurableObjectLedgerRepository implements LedgerRepository {
   }
 
   createTransaction(input: CreateTransactionRecord): Promise<{ id: string }> {
-    return this.request("/transactions", "POST", input);
+    return this.request("/transactions", "POST", {
+      ...input,
+      externalId: input.externalId ?? undefined,
+    });
   }
 
   listTransactions(): Promise<LedgerTransaction[]> {
@@ -135,7 +138,10 @@ export class DurableObjectLedgerRepository implements LedgerRepository {
     const stub = this.namespace.get(this.namespace.idFromName(this.ledgerId));
     const response = await stub.fetch(`http://ledger${path}`, {
       method,
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body === undefined ? {} : {
+        body: JSON.stringify(body),
+        headers: { "Content-Type": "application/json" },
+      }),
     });
     const result = await response.json() as T | { error?: { code?: string; message?: string } };
     if (!response.ok) {

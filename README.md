@@ -46,21 +46,16 @@ pnpm build
 
 ## Cloudflare setup
 
-Create a D1 database and R2 bucket, then update their IDs and names in `apps/worker/wrangler.jsonc`. Set `BETTER_AUTH_URL` as a Worker variable in Cloudflare.
+Staging and production are deployed by GitHub Actions, not from a developer laptop. Pushes to `staging` deploy staging after the quality gate passes; pushes to `main` deploy production through the protected `production` GitHub environment. Pull requests run CI without receiving deployment secrets.
 
-Apply the control-plane migration in the target environment:
+The one-time account, D1, R2, Google OAuth, GitHub environment, secret, release, and rollback setup is documented in [docs/deployment.md](docs/deployment.md).
 
-```sh
-pnpm --filter @legi/worker exec wrangler d1 migrations apply legi-control --remote
-```
+GitHub environment configuration expected by the workflow:
 
-Add production secrets with `wrangler secret put`, never in source control:
+- Variables: `CLOUDFLARE_ACCOUNT_ID`, `APP_URL`, `D1_DATABASE_ID`
+- Secrets: `CLOUDFLARE_API_TOKEN`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 
-- `BETTER_AUTH_SECRET`
-- `GOOGLE_CLIENT_ID`
-- `GOOGLE_CLIENT_SECRET`
-- `TURNSTILE_SECRET`
-- `RESEND_API_KEY`
+The deploy workflow applies pending D1 migrations, deploys the Worker and web assets, synchronizes Worker secrets, then verifies `/api/health` and the Google provider endpoint.
 
 ## Repository layout
 
