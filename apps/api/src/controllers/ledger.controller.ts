@@ -1,5 +1,6 @@
 import type {
   AccountCreateInput,
+  AccountUpdateInput,
   BudgetCreateInput,
   PersonCreateInput,
   QuickTransactionInput,
@@ -15,6 +16,8 @@ export function createLedgerController(service: LedgerService, actorId: string) 
     listAccounts: () => service.listAccounts(),
     ensureCurrencyExchangeAccount: (currency: string) => service.ensureCurrencyExchangeAccount(currency),
     createAccount: (input: AccountCreateInput) => service.createAccount(input),
+    updateAccount: (id: string, input: AccountUpdateInput) => service.updateAccount(id, input),
+    archiveAccount: (id: string) => service.archiveAccount(id),
     listPeople: () => service.listPeople(),
     createPerson: (input: PersonCreateInput) => service.createPerson(input),
     listTransactions: () => service.listTransactions(),

@@ -36,6 +36,10 @@ export const accountCreateSchema = z.object({
   openingBalanceMinor: z.number().int().min(Number.MIN_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER).optional(),
 });
 
+export const accountUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+});
+
 export const personCreateSchema = z.object({
   displayName: z.string().trim().min(1).max(150),
   email: z.string().email().optional(),
@@ -93,6 +97,7 @@ export const errorEnvelopeSchema = z.object({
 
 export type QuickTransactionInput = z.infer<typeof quickTransactionSchema>;
 export type AccountCreateInput = z.infer<typeof accountCreateSchema>;
+export type AccountUpdateInput = z.infer<typeof accountUpdateSchema>;
 export type PersonCreateInput = z.infer<typeof personCreateSchema>;
 export type TransactionCreateInput = z.infer<typeof transactionCreateSchema>;
 export type RecurringCadence = z.infer<typeof recurringCadenceSchema>;

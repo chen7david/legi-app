@@ -1,5 +1,6 @@
 import type {
   AccountCreateInput,
+  AccountUpdateInput,
   BudgetCreateInput,
   PersonCreateInput,
   QuickTransactionInput,
@@ -135,6 +136,15 @@ export const api = {
     method: "POST",
     body: JSON.stringify(input),
   }),
+  updateAccount: (ledgerId: string, id: string, input: AccountUpdateInput) =>
+    request<{ ok: true }>(`/api/ledgers/${ledgerId}/accounts/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
+  archiveAccount: (ledgerId: string, id: string) =>
+    request<{ ok: true }>(`/api/ledgers/${ledgerId}/accounts/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
   people: (ledgerId: string) => request<Person[]>(`/api/ledgers/${ledgerId}/people`),
   createPerson: (ledgerId: string, input: PersonCreateInput) => request<{ id: string }>(`/api/ledgers/${ledgerId}/people`, {
     method: "POST",
