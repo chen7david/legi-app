@@ -43,6 +43,7 @@ export type LedgerTransaction = {
   kind: string;
   status: "posted";
   source: string;
+  externalId: string | null;
   createdAt: string;
   dueOn: string | null;
   loanInterestBps: number | null;

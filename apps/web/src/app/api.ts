@@ -62,6 +62,7 @@ export type Transaction = {
   kind: string;
   status: string;
   source?: string;
+  externalId?: string | null;
   createdAt?: string;
   dueOn: string | null;
   loanInterestBps: number | null;
