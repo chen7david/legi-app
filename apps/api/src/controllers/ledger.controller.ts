@@ -1,7 +1,9 @@
 import type {
   AccountCreateInput,
+  BudgetCreateInput,
   PersonCreateInput,
   QuickTransactionInput,
+  RecurringPaymentCreateInput,
   TransactionCreateInput,
 } from "@legi/shared";
 
@@ -16,6 +18,16 @@ export function createLedgerController(service: LedgerService, actorId: string) 
     listPeople: () => service.listPeople(),
     createPerson: (input: PersonCreateInput) => service.createPerson(input),
     listTransactions: () => service.listTransactions(),
+    planning: (asOf: string) => service.planning(asOf),
+    listRecurringPayments: () => service.listRecurringPayments(),
+    createRecurringPayment: (input: RecurringPaymentCreateInput) =>
+      service.createRecurringPayment(input, actorId),
+    archiveRecurringPayment: (id: string) => service.archiveRecurringPayment(id),
+    postRecurringPayment: (id: string) => service.postRecurringPayment(id, actorId),
+    processDueRecurringPayments: (asOf: string) => service.processDueRecurringPayments(asOf, actorId),
+    listBudgets: (asOf: string) => service.listBudgets(asOf),
+    createBudget: (input: BudgetCreateInput) => service.createBudget(input, actorId),
+    archiveBudget: (id: string) => service.archiveBudget(id),
     createQuickTransaction: (input: QuickTransactionInput) =>
       service.createQuickTransaction(input, actorId),
     createTransaction: (input: TransactionCreateInput) =>

@@ -8,6 +8,7 @@ export const queryKeys = {
     accounts: ["ledger", ledgerId, "accounts"] as const,
     people: ["ledger", ledgerId, "people"] as const,
     transactions: ["ledger", ledgerId, "transactions"] as const,
+    planning: ["ledger", ledgerId, "planning"] as const,
   }),
   fxRates: (baseCurrency: string) => ["fx-rates", baseCurrency] as const,
 };

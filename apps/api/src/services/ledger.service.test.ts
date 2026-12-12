@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createLedgerService } from "./ledger.service";
-import type { LedgerAccount, LedgerRepository } from "../ports/ledger.repository";
+import type { Budget, LedgerAccount, LedgerRepository, RecurringPayment } from "../ports/ledger.repository";
 
 function makeRepository(): LedgerRepository & {
   created: Array<{ kind: string; postings: Array<{ accountId: string; amountMinor: number }> }>;
@@ -30,6 +30,14 @@ function makeRepository(): LedgerRepository & {
     async dashboard() {
       return { accounts: [], people: [], transactions: [] };
     },
+    async listRecurringPayments() { return []; },
+    async createRecurringPayment() { return { id: "recurring" }; },
+    async archiveRecurringPayment() {},
+    async postRecurringPayment() { return { id: "transaction" }; },
+    async processDueRecurringPayments() { return { postedCount: 0 }; },
+    async listBudgets() { return []; },
+    async createBudget() { return { id: "budget" }; },
+    async archiveBudget() {},
   };
 }
 
@@ -101,5 +109,51 @@ describe("LedgerService quick transactions", () => {
       { accountId: "usd-exchange", amountMinor: -6_970, currency: "USD" },
       { accountId: "usd-bank", amountMinor: 6_970, currency: "USD" },
     ]);
+  });
+
+  it("builds a 30-day forecast from recurring native amounts", async () => {
+    const repository = makeRepository();
+    const recurring: RecurringPayment[] = [{
+      id: "rent",
+      description: "Rent",
+      amountMinor: 200_000,
+      currency: "CAD",
+      cadence: "monthly",
+      nextDueOn: "2027-01-31",
+      endOn: null,
+      anchorDay: 31,
+      categoryAccountId: "housing",
+      categoryName: "Housing",
+      fundingAccountId: "bank",
+      fundingName: "Chequing",
+      autoPost: false,
+      archivedAt: null,
+      createdAt: "2027-01-01T00:00:00.000Z",
+      updatedAt: "2027-01-01T00:00:00.000Z",
+    }];
+    const budgets: Budget[] = [{
+      id: "groceries",
+      categoryAccountId: "expense",
+      categoryName: "Groceries",
+      amountMinor: 50_000,
+      currency: "CAD",
+      startsOn: "2027-01-01",
+      endsOn: null,
+      periodStart: "2027-02-01",
+      periodEnd: "2027-02-28",
+      spentMinor: 12_500,
+      remainingMinor: 37_500,
+      archivedAt: null,
+    }];
+    repository.listRecurringPayments = async () => recurring;
+    repository.listBudgets = async () => budgets;
+    const service = createLedgerService(repository);
+
+    const planning = await service.planning("2027-01-31");
+
+    expect(planning.horizonEnd).toBe("2027-03-02");
+    expect(planning.upcomingPayments.map(({ dueOn }) => dueOn)).toEqual(["2027-01-31", "2027-02-28"]);
+    expect(planning.forecastByCurrency).toEqual({ CAD: 400_000 });
+    expect(planning.budgets[0]?.remainingMinor).toBe(37_500);
   });
 });

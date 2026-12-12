@@ -3,8 +3,10 @@ import { zValidator } from "@hono/zod-validator";
 import { z, type ZodIssue } from "zod";
 import {
   accountCreateSchema,
+  budgetCreateSchema,
   personCreateSchema,
   quickTransactionSchema,
+  recurringPaymentCreateSchema,
   transactionCreateSchema,
 } from "@legi/shared";
 import { createLedgerController } from "../controllers/ledger.controller";
@@ -39,6 +41,25 @@ export function createLedgerRoutes(controller: LedgerController): Hono {
   routes.post("/people", zValidator("json", personCreateSchema, validationError), async (context) =>
     context.json(await controller.createPerson(context.req.valid("json")), 201));
   routes.get("/transactions", async (context) => context.json(await controller.listTransactions()));
+  routes.get("/planning", async (context) => context.json(await controller.planning(dateQuery(context))));
+  routes.get("/recurring-payments", async (context) => context.json(await controller.listRecurringPayments()));
+  routes.post("/recurring-payments", zValidator("json", recurringPaymentCreateSchema, validationError), async (context) =>
+    context.json(await controller.createRecurringPayment(context.req.valid("json")), 201));
+  routes.post("/recurring-payments/process-due", zValidator("json", z.object({ asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }), validationError), async (context) =>
+    context.json(await controller.processDueRecurringPayments(context.req.valid("json").asOf)));
+  routes.post("/recurring-payments/:id/post", async (context) =>
+    context.json(await controller.postRecurringPayment(context.req.param("id"))));
+  routes.delete("/recurring-payments/:id", async (context) => {
+    await controller.archiveRecurringPayment(context.req.param("id"));
+    return context.json({ ok: true });
+  });
+  routes.get("/budgets", async (context) => context.json(await controller.listBudgets(dateQuery(context))));
+  routes.post("/budgets", zValidator("json", budgetCreateSchema, validationError), async (context) =>
+    context.json(await controller.createBudget(context.req.valid("json")), 201));
+  routes.delete("/budgets/:id", async (context) => {
+    await controller.archiveBudget(context.req.param("id"));
+    return context.json({ ok: true });
+  });
   routes.post("/transactions", zValidator("json", transactionCreateSchema, validationError), async (context) =>
     context.json(await controller.createTransaction(context.req.valid("json")), 201));
   routes.post("/transactions/quick", zValidator("json", quickTransactionSchema, validationError), async (context) => {
@@ -51,6 +72,12 @@ export function createLedgerRoutes(controller: LedgerController): Hono {
   });
 
   return routes;
+}
+
+function dateQuery(context: Context): string {
+  const requested = context.req.query("asOf");
+  if (requested && /^\d{4}-\d{2}-\d{2}$/.test(requested)) return requested;
+  return new Date().toISOString().slice(0, 10);
 }
 
 function validationError(
