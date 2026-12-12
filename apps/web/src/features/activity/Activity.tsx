@@ -3,6 +3,8 @@ import { MoneyValue } from "../../components/money";
 import { useTransactions } from "../ledger/hooks/use-ledger-data";
 import type { FxRateSnapshot } from "../../lib/currency";
 import { transactionDisplayAmount } from "../../lib/currency";
+import { transactionFlowLabel } from "../../lib/transactions";
+import { useAccounts } from "../accounts/hooks/use-accounts";
 import { useReverseTransaction } from "./hooks/use-reverse-transaction";
 
 export function Activity({
@@ -15,6 +17,7 @@ export function Activity({
   fxSnapshot?: FxRateSnapshot | undefined;
 }) {
   const transactions = useTransactions(ledgerId);
+  const accounts = useAccounts(ledgerId);
   const reverseTransaction = useReverseTransaction(ledgerId);
   const rates = fxSnapshot?.rates ?? {};
   return (
@@ -30,6 +33,7 @@ export function Activity({
               <span className="row-name">
                 <b>{item.description}</b>
                 <small>{item.occurredOn} · {item.kind.replaceAll("_", " ")}{transactionTerms(item)}</small>
+                <span className="transaction-route">{transactionFlowLabel(item, accounts.data ?? [])}</span>
               </span>
               {amount && <MoneyValue amountMinor={amount.amountMinor} currency={amount.currency} displayCurrency={displayCurrency} rates={rates} />}
               {!item.reversesTransactionId && !item.reversedByTransactionId && (
