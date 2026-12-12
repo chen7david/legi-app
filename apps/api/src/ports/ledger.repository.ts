@@ -110,6 +110,7 @@ export type PlanningSnapshot = {
 export interface LedgerRepository {
   listAccounts(): Promise<LedgerAccount[]>;
   ensureCurrencyExchangeAccount(currency: string): Promise<{ id: string }>;
+  ensureCategoryAccount(type: "income" | "expense", name: string, currency: string): Promise<{ id: string }>;
   createAccount(input: AccountCreateInput): Promise<{ id: string }>;
   updateAccount(id: string, input: AccountUpdateInput): Promise<void>;
   archiveAccount(id: string): Promise<void>;

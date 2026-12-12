@@ -11,6 +11,7 @@ function makeRepository(): LedgerRepository & {
   const accounts: LedgerAccount[] = [
     { id: "bank", name: "Chequing", type: "asset", currency: "CAD", archivedAt: null, parentId: null, personId: null, isSystem: false, balanceMinor: 0 },
     { id: "usd-bank", name: "US Savings", type: "asset", currency: "USD", archivedAt: null, parentId: null, personId: null, isSystem: false, balanceMinor: 0 },
+    { id: "eur-bank", name: "Euro Savings", type: "asset", currency: "EUR", archivedAt: null, parentId: null, personId: null, isSystem: false, balanceMinor: 0 },
     { id: "card", name: "Credit Card", type: "liability", currency: "CAD", archivedAt: null, parentId: null, personId: null, isSystem: true, balanceMinor: 0 },
     { id: "expense", name: "Groceries", type: "expense", currency: "CAD", archivedAt: null, parentId: null, personId: null, isSystem: true, balanceMinor: 0 },
     { id: "income", name: "Salary", type: "income", currency: "CAD", archivedAt: null, parentId: null, personId: null, isSystem: true, balanceMinor: 0 },
@@ -22,6 +23,7 @@ function makeRepository(): LedgerRepository & {
     accountActions,
     async listAccounts() { return accounts; },
     async ensureCurrencyExchangeAccount(currency) { return { id: `${currency.toLowerCase()}-exchange` }; },
+    async ensureCategoryAccount(type, _name, currency) { return { id: `${currency.toLowerCase()}-${type}` }; },
     async createAccount() { return { id: "account" }; },
     async updateAccount(id, input) {
       accountActions.push(`update:${id}:${input.name ?? "unchanged"}:${input.currency ?? "unchanged"}`);
@@ -115,6 +117,25 @@ describe("LedgerService quick transactions", () => {
       { accountId: "cad-exchange", amountMinor: 10_000, currency: "CAD" },
       { accountId: "usd-exchange", amountMinor: -6_970, currency: "USD" },
       { accountId: "usd-bank", amountMinor: 6_970, currency: "USD" },
+    ]);
+  });
+
+  it("creates a matching income category for a new deposit currency", async () => {
+    const repository = makeRepository();
+    const service = createLedgerService(repository);
+
+    await service.createQuickTransaction({
+      kind: "income",
+      occurredOn: "2026-12-12",
+      description: "Client payment",
+      amountMinor: 100,
+      currency: "EUR",
+      toAccountId: "eur-bank",
+    }, "test-user");
+
+    expect(repository.created[0]?.postings).toEqual([
+      { accountId: "eur-bank", amountMinor: 100, currency: "EUR" },
+      { accountId: "eur-income", amountMinor: -100, currency: "EUR" },
     ]);
   });
 
