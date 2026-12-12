@@ -1,9 +1,12 @@
+import { CircleUserRound } from "lucide-react";
 import { CurrencySelect } from "../../components/currency-select";
 import { RateStatus } from "../../components/money";
 import type { FxRateSnapshot } from "../../lib/currency";
 
 export function More({
   displayCurrency,
+  userName,
+  userEmail,
   onChangeDisplayCurrency,
   fxSnapshot,
   onAddAccount,
@@ -12,6 +15,8 @@ export function More({
   error,
 }: {
   displayCurrency: string;
+  userName: string;
+  userEmail: string;
   onChangeDisplayCurrency: (currency: string) => void;
   fxSnapshot?: FxRateSnapshot | undefined;
   onAddAccount: () => void;
@@ -21,7 +26,11 @@ export function More({
 }) {
   return (
     <section className="screen">
-      <header className="page-heading"><div><p className="eyebrow">Preferences</p><h1>More</h1></div></header>
+      <header className="page-heading"><div><p className="eyebrow">Preferences</p><h1>Settings</h1></div></header>
+      <div className="profile-card">
+        <span className="profile-avatar"><CircleUserRound /></span>
+        <span><b>{userName}</b><small>{userEmail}</small></span>
+      </div>
       <div className="settings-section">
         <div><h2>Display currency</h2><p>Original amounts stay in their account currency. This only changes the quiet converted view.</p></div>
         <CurrencySelect value={displayCurrency} onChange={onChangeDisplayCurrency} />

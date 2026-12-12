@@ -29,6 +29,9 @@ export function MoneyValue({
   const converted = showConverted && currency !== displayCurrency
     ? convertMinor(amountMinor, currency, displayCurrency, rates)
     : null;
+  const rate = showConverted && converted !== null && currency !== displayCurrency
+    ? formatExchangeRate(currency, displayCurrency, rates, displayCurrency)
+    : null;
   return (
     <span className={`money-stack ${className}`}>
       <strong>{formatMoney(amountMinor, currency)}</strong>
@@ -36,6 +39,7 @@ export function MoneyValue({
         <CurrencyBadge currency={currency} />
         {converted !== null && <span>≈ {formatMoney(converted, displayCurrency)}</span>}
       </small>
+      {rate && <span className="money-rate">{rate}</span>}
     </span>
   );
 }
