@@ -49,7 +49,12 @@ pnpm exec wrangler r2 bucket create legi-attachments
 
 Record the two D1 database IDs printed by Wrangler. Do not reuse one database for both environments.
 
-The workflow currently deploys to the Worker's `workers.dev` URL. Set each GitHub `APP_URL` to that exact HTTPS origin, such as `https://legi-staging.<account-subdomain>.workers.dev` and `https://legi.<account-subdomain>.workers.dev`. A custom domain requires adding a Workers route/domain before changing `APP_URL`.
+The deploy workflow attaches each Worker to the custom domain in its `APP_URL` and creates the matching Cloudflare Worker custom-domain route:
+
+- Staging: `https://staging-legi.entix.org`
+- Production: `https://legi.entix.org`
+
+The `workers.dev` URLs remain enabled as deployment fallbacks. Change `workers_dev` to `false` after confirming neither callback nor operational tooling depends on them.
 
 ## Google OAuth setup
 
@@ -70,7 +75,7 @@ Add these variables to both environments:
 | Name | Example |
 | --- | --- |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account ID |
-| `APP_URL` | `https://legi-staging.<subdomain>.workers.dev` |
+| `APP_URL` | `https://staging-legi.entix.org` or `https://legi.entix.org` |
 | `D1_DATABASE_ID` | D1 ID printed for that environment |
 
 Add these secrets to both environments:
