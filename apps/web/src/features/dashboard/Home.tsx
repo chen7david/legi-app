@@ -1,4 +1,4 @@
-import { ArrowRight, Pencil, Plus, ShieldCheck, Users, WalletCards } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, Pencil, Plus, ShieldCheck, Users, WalletCards } from "lucide-react";
 import type { Dashboard } from "../../app/api";
 import { MoneyValue, RateStatus } from "../../components/money";
 import type { FxRateSnapshot } from "../../lib/currency";
@@ -17,6 +17,8 @@ export function Home({
   displayCurrency,
   fxSnapshot,
   onAddAccount,
+  onRecordExpense,
+  onRecordIncome,
   onEditAccount,
   onViewActivity,
 }: {
@@ -27,6 +29,8 @@ export function Home({
   displayCurrency: string;
   fxSnapshot?: FxRateSnapshot | undefined;
   onAddAccount: () => void;
+  onRecordExpense: () => void;
+  onRecordIncome: () => void;
   onEditAccount: (account: Dashboard["accounts"][number]) => void;
   onViewActivity: () => void;
 }) {
@@ -75,7 +79,11 @@ export function Home({
       </div>
       <div className="accounts-heading">
         <div><p className="eyebrow">Accounts</p><h2>Where your money lives</h2></div>
-        <button className="add-account-button" onClick={onAddAccount}><Plus /> Add account</button>
+        <div className="account-heading-actions">
+          <button className="income-shortcut-button" onClick={onRecordIncome}><ArrowDownToLine /> Record income</button>
+          <button className="expense-shortcut-button" onClick={onRecordExpense}><ArrowUpFromLine /> Record payment</button>
+          <button className="add-account-button" onClick={onAddAccount}><Plus /> Add account</button>
+        </div>
       </div>
       <div className="account-list">
         {visibleAccounts.slice(0, 6).map((account) => (
