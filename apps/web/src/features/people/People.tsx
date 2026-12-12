@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "../../app/api";
 import { MoneyValue } from "../../components/money";
 import type { FxRateSnapshot } from "../../lib/currency";
 import { CreatePersonSheet } from "./CreatePersonSheet";
+import { usePeople } from "./hooks/use-people";
 
 export function People({
   ledgerId,
@@ -14,7 +13,7 @@ export function People({
   displayCurrency: string;
   fxSnapshot?: FxRateSnapshot | undefined;
 }) {
-  const people = useQuery({ queryKey: ["people", ledgerId], queryFn: () => api.people(ledgerId) });
+  const people = usePeople(ledgerId);
   const [formOpen, setFormOpen] = useState(false);
   const rates = fxSnapshot?.rates ?? {};
   return (

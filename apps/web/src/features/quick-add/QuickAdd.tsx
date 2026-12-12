@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, X } from "lucide-react";
-import { api, type Account } from "../../app/api";
+import type { Account } from "../../app/api";
 import type { QuickTransactionInput } from "@legi/shared";
 import { CurrencyBadge, TransferRate } from "../../components/money";
 import type { FxRateSnapshot } from "../../lib/currency";
 import { convertMinor, currencySymbol, formatMoney, majorToMinor } from "../../lib/currency";
+import { useAccounts } from "../accounts/hooks/use-accounts";
+import { usePeople } from "../people/hooks/use-people";
+import { useQuickTransaction } from "./hooks/use-quick-transaction";
 
 type QuickKind = Extract<QuickTransactionInput["kind"], "expense" | "income" | "transfer" | "lend" | "borrow">;
 
@@ -53,18 +55,10 @@ export function QuickAdd({
   const [categoryAccountId, setCategoryAccountId] = useState("");
   const [incomeAccountId, setIncomeAccountId] = useState("");
   const [personId, setPersonId] = useState("");
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const queryClient = useQueryClient();
-  const accountsQuery = useQuery({
-    queryKey: ["accounts", ledgerId],
-    queryFn: () => api.accounts(ledgerId),
-  });
-  const peopleQuery = useQuery({
-    queryKey: ["people", ledgerId],
-    queryFn: () => api.people(ledgerId),
-    enabled: kind === "lend" || kind === "borrow",
-  });
+  const accountsQuery = useAccounts(ledgerId);
+  const peopleQuery = usePeople(ledgerId, kind === "lend" || kind === "borrow");
+  const quickTransaction = useQuickTransaction(ledgerId);
   const accounts = accountsQuery.data ?? [];
   const assetAccounts = accountOptions(accounts, ["asset"])
     .filter((account) => !["Receivables", "Currency Exchange"].includes(account.name));
@@ -174,16 +168,12 @@ export function QuickAdd({
       }
     }
 
-    setSaving(true);
     setError("");
     try {
-      await api.quickTransaction(ledgerId, input);
-      await queryClient.invalidateQueries();
+      await quickTransaction.mutateAsync(input);
       onClose();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to save.");
-    } finally {
-      setSaving(false);
     }
   }
 
@@ -250,8 +240,8 @@ export function QuickAdd({
         {accountsQuery.error && <p className="form-error" role="alert">Could not load accounts: {accountsQuery.error.message}</p>}
         {peopleQuery.error && <p className="form-error" role="alert">Could not load people: {peopleQuery.error.message}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="save-button" disabled={saving || accountsQuery.isLoading || ((kind === "lend" || kind === "borrow") && peopleQuery.isLoading)} onClick={() => void save()}>
-          {saving ? "Saving…" : kind === "transfer" ? "Review transfer" : "Save"}
+        <button className="save-button" disabled={quickTransaction.isPending || accountsQuery.isLoading || ((kind === "lend" || kind === "borrow") && peopleQuery.isLoading)} onClick={() => void save()}>
+          {quickTransaction.isPending ? "Saving…" : kind === "transfer" ? "Review transfer" : "Save"}
         </button>
       </section>
     </div>

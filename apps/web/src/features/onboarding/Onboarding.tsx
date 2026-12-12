@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../../app/api";
 import { BrandMark, ThemeToggle } from "../../components/brand";
+import { useToast } from "../../components/toast/ToastProvider";
+import { useAccounts } from "../accounts/hooks/use-accounts";
+import { useQuickTransaction } from "../quick-add/hooks/use-quick-transaction";
 import { majorToMinor } from "../../lib/currency";
 import type { Theme } from "../../lib/theme";
 
@@ -19,13 +20,12 @@ export function Onboarding({
   const [step, setStep] = useState(1);
   const [balances, setBalances] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const accounts = useQuery({ queryKey: ["accounts", ledgerId], queryFn: () => api.accounts(ledgerId) });
-  const queryClient = useQueryClient();
+  const accounts = useAccounts(ledgerId);
+  const quickTransaction = useQuickTransaction(ledgerId, { notifyOnSuccess: false });
+  const toast = useToast();
 
   async function continueSetup(): Promise<void> {
     if (step === 1) {
-      setSaving(true);
       setError("");
       try {
         for (const [accountName, amountText] of Object.entries(balances)) {
@@ -37,7 +37,7 @@ export function Onboarding({
             throw new Error(`Enter a valid ${accountName} starting balance.`);
           }
           if (amountMinor === 0) continue;
-          await api.quickTransaction(ledgerId, {
+          await quickTransaction.mutateAsync({
             kind: "opening_balance",
             accountId: account.id,
             occurredOn: new Date().toISOString().slice(0, 10),
@@ -46,12 +46,10 @@ export function Onboarding({
             currency: account.currency,
           });
         }
-        await queryClient.invalidateQueries();
+        toast.success("Starting balances saved");
         setStep(2);
       } catch (caught) {
         setError(caught instanceof Error ? caught.message : "Unable to save starting balances.");
-      } finally {
-        setSaving(false);
       }
       return;
     }
@@ -73,8 +71,8 @@ export function Onboarding({
         {step === 2 && <p className="auth-tagline">Add people later, or skip this step for now.</p>}
         {step === 3 && <p className="auth-tagline">Your ledger is ready for its first expense.</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="save-button" disabled={saving || accounts.isLoading} onClick={() => void continueSetup()}>
-          {saving ? "Saving…" : step === 3 ? "Add my first expense" : "Continue"}
+        <button className="save-button" disabled={quickTransaction.isPending || accounts.isLoading} onClick={() => void continueSetup()}>
+          {quickTransaction.isPending ? "Saving…" : step === 3 ? "Add my first expense" : "Continue"}
         </button>
         {step === 2 && <button className="link-button" onClick={() => setStep(3)}>Skip for now</button>}
       </section>
