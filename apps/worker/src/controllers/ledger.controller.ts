@@ -11,6 +11,7 @@ export function createLedgerController(service: LedgerService, actorId: string) 
   return {
     dashboard: () => service.dashboard(),
     listAccounts: () => service.listAccounts(),
+    ensureCurrencyExchangeAccount: (currency: string) => service.ensureCurrencyExchangeAccount(currency),
     createAccount: (input: AccountCreateInput) => service.createAccount(input),
     listPeople: () => service.listPeople(),
     createPerson: (input: PersonCreateInput) => service.createPerson(input),

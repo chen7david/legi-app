@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { X } from "lucide-react";
-import { api, type Account } from "../app/api";
+import { ArrowRight, X } from "lucide-react";
+import { api, type Account } from "../../app/api";
 import type { QuickTransactionInput } from "@legi/shared";
+import { CurrencyBadge, TransferRate } from "../../components/money";
+import type { FxRateSnapshot } from "../../lib/currency";
+import { convertMinor, currencySymbol, formatMoney, majorToMinor } from "../../lib/currency";
 
 type QuickKind = Extract<QuickTransactionInput["kind"], "expense" | "income" | "transfer" | "lend" | "borrow">;
 
@@ -31,7 +34,17 @@ function accountOptions(accounts: readonly Account[], types: readonly string[]):
   );
 }
 
-export function QuickAdd({ ledgerId, onClose }: { ledgerId: string; onClose: () => void }) {
+export function QuickAdd({
+  ledgerId,
+  displayCurrency,
+  fxSnapshot,
+  onClose,
+}: {
+  ledgerId: string;
+  displayCurrency: string;
+  fxSnapshot?: FxRateSnapshot | undefined;
+  onClose: () => void;
+}) {
   const [kind, setKind] = useState<QuickKind>("expense");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
@@ -68,11 +81,26 @@ export function QuickAdd({ ledgerId, onClose }: { ledgerId: string; onClose: () 
   const selectedCategoryId = categoryAccountId || defaultCategory?.id || "";
   const defaultIncome = incomeAccounts.find((account) => account.name === "Other Income") ?? incomeAccounts[0];
   const selectedIncomeId = incomeAccountId || defaultIncome?.id || "";
+  const rates = fxSnapshot?.rates ?? {};
+
+  const sourcePreview = accounts.find((item) => item.id === selectedFundingId);
+  const destinationPreview = accounts.find((item) => item.id === selectedDestinationId);
+  const previewMinor = Number.isFinite(Number(amount)) && sourcePreview
+    ? majorToMinor(Number(amount), sourcePreview.currency)
+    : null;
+  const convertedPreview = previewMinor !== null && sourcePreview && destinationPreview
+    ? convertMinor(
+        previewMinor,
+        sourcePreview.currency,
+        destinationPreview.currency,
+        rates,
+        fxSnapshot?.base ?? displayCurrency,
+      )
+    : null;
 
   async function save(): Promise<void> {
     const parsedAmount = Number(amount);
-    const amountMinor = Math.round(parsedAmount * 100);
-    if (!Number.isFinite(parsedAmount) || !Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
       setError("Enter a valid amount greater than zero.");
       return;
     }
@@ -87,6 +115,11 @@ export function QuickAdd({ ledgerId, onClose }: { ledgerId: string; onClose: () 
     const currencyAccount = kind === "income" || kind === "borrow" ? destinationAccount : sourceAccount;
     if (!currencyAccount) {
       setError("Add or choose an account first.");
+      return;
+    }
+    const amountMinor = majorToMinor(parsedAmount, currencyAccount.currency);
+    if (amountMinor === null || amountMinor <= 0) {
+      setError(`Enter a valid amount in ${currencyAccount.currency}.`);
       return;
     }
 
@@ -116,6 +149,13 @@ export function QuickAdd({ ledgerId, onClose }: { ledgerId: string; onClose: () 
       if (!selectedFundingId || !selectedDestinationId || selectedFundingId === selectedDestinationId) {
         setError("Choose two different accounts for the transfer.");
         return;
+      }
+      if (sourceAccount?.currency !== destinationAccount?.currency) {
+        if (convertedPreview === null) {
+          setError("An exchange rate is required to save this transfer.");
+          return;
+        }
+        input.destinationAmountMinor = convertedPreview;
       }
       input.fromAccountId = selectedFundingId;
       input.toAccountId = selectedDestinationId;
@@ -151,19 +191,19 @@ export function QuickAdd({ ledgerId, onClose }: { ledgerId: string; onClose: () 
     <div className="sheet-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <section className="quick-sheet" role="dialog" aria-modal="true" aria-labelledby="quick-title">
         <header>
-          <h2 id="quick-title">Add money</h2>
+          <div><p className="eyebrow">New entry</p><h2 id="quick-title">Add money</h2></div>
           <button className="icon-button" aria-label="Close" onClick={onClose}><X /></button>
         </header>
         <div className="segments" aria-label="Transaction type">
           {quickKinds.map((item) => (
-            <button key={item} className={kind === item ? "active" : ""} onClick={() => setKind(item)}>
+            <button key={item} className={kind === item ? "active" : ""} onClick={() => { setKind(item); setError(""); }}>
               {labelForKind(item)}
             </button>
           ))}
         </div>
         <label className="amount-field">
-          <span>Amount</span>
-          <div><b>$</b><input aria-label="Amount" inputMode="decimal" autoFocus value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" /></div>
+          <span>Amount {sourcePreview && <CurrencyBadge currency={sourcePreview.currency} />}</span>
+          <div><b>{currencySymbol(sourcePreview?.currency ?? "CAD")}</b><input aria-label="Amount" inputMode="decimal" autoFocus value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" /></div>
         </label>
         {kind === "expense" && <>
           <AccountSelect label="Category" value={selectedCategoryId} accounts={expenseAccounts} onChange={setCategoryAccountId} />
@@ -174,14 +214,26 @@ export function QuickAdd({ ledgerId, onClose }: { ledgerId: string; onClose: () 
           <AccountSelect label="Received into" value={selectedDestinationId} accounts={assetAccounts} onChange={setToAccountId} />
         </>}
         {kind === "transfer" && <>
-          <AccountSelect label="From" value={selectedFundingId} accounts={assetAccounts} onChange={setFromAccountId} />
-          <AccountSelect label="To" value={selectedDestinationId} accounts={assetAccounts} onChange={setToAccountId} />
+          <div className="transfer-panels">
+            <div><span>From</span><AccountSelect label="" value={selectedFundingId} accounts={assetAccounts} onChange={setFromAccountId} hideLabel /></div>
+            <ArrowRight />
+            <div><span>To</span><AccountSelect label="" value={selectedDestinationId} accounts={assetAccounts} onChange={setToAccountId} hideLabel /></div>
+          </div>
+          {sourcePreview && destinationPreview && (
+            <div className="transfer-preview">
+              <div><small>You send</small><strong>{previewMinor === null ? "—" : formatMoney(previewMinor, sourcePreview.currency)}</strong><CurrencyBadge currency={sourcePreview.currency} /></div>
+              <ArrowRight />
+              <div><small>Arrives as</small><strong>{convertedPreview === null ? "—" : formatMoney(convertedPreview, destinationPreview.currency)}</strong><CurrencyBadge currency={destinationPreview.currency} /></div>
+              {convertedPreview !== null && <TransferRate fromCurrency={sourcePreview.currency} toCurrency={destinationPreview.currency} rates={rates} baseCurrency={fxSnapshot?.base ?? displayCurrency} />}
+              <span className="transfer-source">Display estimate in {displayCurrency} · no fee calculated</span>
+            </div>
+          )}
         </>}
         {(kind === "lend" || kind === "borrow") && <>
           <label className="text-field"><span>Person</span>
             <select className="select-field" value={personId} onChange={(event) => setPersonId(event.target.value)}>
               <option value="">Choose a person</option>
-              {people.map((person) => <option key={person.id} value={person.id}>{person.displayName}</option>)}
+              {people.map((person) => <option key={person.id} value={person.id}>{person.displayName} · {person.currency}</option>)}
             </select>
           </label>
           <AccountSelect
@@ -199,7 +251,7 @@ export function QuickAdd({ ledgerId, onClose }: { ledgerId: string; onClose: () 
         {peopleQuery.error && <p className="form-error" role="alert">Could not load people: {peopleQuery.error.message}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="save-button" disabled={saving || accountsQuery.isLoading || ((kind === "lend" || kind === "borrow") && peopleQuery.isLoading)} onClick={() => void save()}>
-          {saving ? "Saving…" : "Save"}
+          {saving ? "Saving…" : kind === "transfer" ? "Review transfer" : "Save"}
         </button>
       </section>
     </div>
@@ -211,18 +263,20 @@ function AccountSelect({
   value,
   accounts,
   onChange,
+  hideLabel = false,
 }: {
   label: string;
   value: string;
   accounts: Account[];
   onChange: (id: string) => void;
+  hideLabel?: boolean;
 }) {
   return (
-    <label className="text-field">
-      <span>{label}</span>
+    <label className={`text-field ${hideLabel ? "compact-field" : ""}`}>
+      {!hideLabel && <span>{label}</span>}
       <select className="select-field" value={value} onChange={(event) => onChange(event.target.value)}>
         <option value="">Choose an account</option>
-        {accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+        {accounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {account.currency}</option>)}
       </select>
     </label>
   );

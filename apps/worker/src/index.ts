@@ -12,6 +12,7 @@ import { LedgerApplicationError } from "./services/ledger.service";
 import { LedgerRepositoryError } from "./repositories/ledger.repository";
 import { LedgerInvariantError } from "@legi/domain";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { loadFxRates } from "./services/fx-rate.service";
 
 const app = new Hono<WorkerContext>();
 
@@ -22,6 +23,22 @@ app.get("/api/auth/providers", (context) => context.json({
 }));
 
 app.all("/api/auth/*", (context) => createAuth(context.env).handler(context.req.raw));
+
+app.get("/api/fx/rates", requireSession, async (context) => {
+  const base = (context.req.query("base") ?? "").trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(base)) {
+    return context.json({
+      error: { code: "INVALID_CURRENCY", message: "Choose a three-letter currency code" },
+    }, 400);
+  }
+  try {
+    return context.json(await loadFxRates(base));
+  } catch {
+    return context.json({
+      error: { code: "FX_RATES_UNAVAILABLE", message: "Exchange rates are temporarily unavailable" },
+    }, 502);
+  }
+});
 
 app.get("/api/me", requireSession, async (context) => {
   const user = context.get("user");

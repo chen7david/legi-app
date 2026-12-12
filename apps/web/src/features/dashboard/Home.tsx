@@ -1,0 +1,116 @@
+import { ArrowRight, ShieldCheck, Users, WalletCards } from "lucide-react";
+import type { Dashboard } from "../../app/api";
+import { MoneyValue, RateStatus } from "../../components/money";
+import type { FxRateSnapshot } from "../../lib/currency";
+import {
+  accountNetWorth,
+  formatMoney,
+  peopleTotals,
+  transactionDisplayAmount,
+} from "../../lib/currency";
+
+export function Home({
+  userName,
+  data,
+  loading,
+  error,
+  displayCurrency,
+  fxSnapshot,
+  onViewAccounts,
+  onViewActivity,
+}: {
+  userName: string;
+  data?: Dashboard;
+  loading: boolean;
+  error: string;
+  displayCurrency: string;
+  fxSnapshot?: FxRateSnapshot | undefined;
+  onViewAccounts: () => void;
+  onViewActivity: () => void;
+}) {
+  if (loading) return <section className="screen"><div className="skeleton" /></section>;
+  const rates = fxSnapshot?.rates ?? {};
+  const accounts = data?.accounts ?? [];
+  const people = data?.people ?? [];
+  const visibleAccounts = accounts.filter((account) =>
+    (account.type === "asset" || account.type === "liability")
+    && account.parentId !== null
+    && account.personId === null
+    && account.archivedAt === null
+    && !["Payables", "Receivables", "Currency Exchange"].includes(account.name),
+  );
+  const netWorth = accountNetWorth(accounts, displayCurrency, rates);
+  const owedToYou = peopleTotals(people, "owedToYouMinor", displayCurrency, rates);
+  const youOwe = peopleTotals(people, "youOweMinor", displayCurrency, rates);
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+
+  return (
+    <section className="screen dashboard-screen">
+      <header className="page-heading">
+        <div><p className="eyebrow">{greeting}, {userName.split(" ")[0]}</p><h1>Your money, in focus.</h1></div>
+        <span className="privacy-chip"><ShieldCheck /> Private</span>
+      </header>
+      <article className="net-card">
+        <div className="net-card-head"><span>Total net worth</span><span className="live-pill"><i /> Estimate</span></div>
+        <strong>
+          {netWorth.amountMinor === null
+            ? "Conversion unavailable"
+            : `${formatMoney(netWorth.amountMinor, displayCurrency)} ${displayCurrency}`}
+        </strong>
+        <div className="net-card-foot"><RateStatus snapshot={fxSnapshot} /><span className="net-spark" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /></span></div>
+      </article>
+      {error && <p className="form-error" role="alert">Could not load your ledger: {error}</p>}
+      <div className="summary-grid">
+        <article>
+          <span className="summary-icon positive"><WalletCards /></span>
+          <div><p>Owed to you</p><strong>{owedToYou.amountMinor === null ? "—" : `${formatMoney(owedToYou.amountMinor, displayCurrency)} ${displayCurrency}`}</strong></div>
+        </article>
+        <article>
+          <span className="summary-icon neutral"><Users /></span>
+          <div><p>You owe</p><strong>{youOwe.amountMinor === null ? "—" : `${formatMoney(youOwe.amountMinor, displayCurrency)} ${displayCurrency}`}</strong></div>
+        </article>
+      </div>
+      <SectionTitle title="Accounts" action="Add account" onClick={onViewAccounts} />
+      <div className="list-card">
+        {visibleAccounts.slice(0, 6).map((account) => (
+          <div className="list-row" key={account.id}>
+            <span className="icon-disc account-icon">{account.name.slice(0, 1)}</span>
+            <span className="row-name"><b>{account.name}</b><small>{account.type === "asset" ? "Asset account" : "Liability account"}</small></span>
+            <MoneyValue
+              amountMinor={account.balanceMinor}
+              currency={account.currency}
+              displayCurrency={displayCurrency}
+              rates={rates}
+              className={account.balanceMinor < 0 ? "money-negative" : ""}
+            />
+          </div>
+        ))}
+        {!visibleAccounts.length && <p className="empty">Add an account to get started.</p>}
+      </div>
+      <SectionTitle title="Recent activity" action="See all" onClick={onViewActivity} />
+      <div className="list-card">
+        {(data?.transactions ?? []).map((transaction) => {
+          const amount = transactionDisplayAmount(transaction);
+          return (
+            <div className="list-row" key={transaction.id}>
+              <span className="icon-disc activity-icon"><ArrowRight /></span>
+              <span className="row-name"><b>{transaction.description}</b><small>{transaction.occurredOn} · {transaction.kind.replaceAll("_", " ")}</small></span>
+              {amount && <MoneyValue
+                amountMinor={amount.amountMinor}
+                currency={amount.currency}
+                displayCurrency={displayCurrency}
+                rates={rates}
+              />}
+            </div>
+          );
+        })}
+        {!data?.transactions?.length && <p className="empty">Your activity will appear here.</p>}
+      </div>
+    </section>
+  );
+}
+
+function SectionTitle({ title, action, onClick }: { title: string; action: string; onClick?: () => void }) {
+  return <div className="section-title"><h2>{title}</h2><button onClick={onClick}>{action}<ArrowRight /></button></div>;
+}
