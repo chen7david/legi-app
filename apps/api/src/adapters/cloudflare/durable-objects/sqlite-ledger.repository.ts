@@ -22,10 +22,12 @@ import { nullableString, parsePostings } from "./ledger-mapper";
 import { SqlitePlanningStore } from "./sqlite-planning.store";
 import { ensureOpeningEquity, ensureParentAccount, insertSystemAccount, seedStarterChart } from "./ledger-chart";
 import { SqliteAccountStore } from "./sqlite-account.store";
+import { SqliteTransactionStore } from "./sqlite-transaction.store";
 export class SqliteLedgerRepository implements LedgerRepository {
   private readonly storage: DurableObjectStorage;
   private readonly planning: SqlitePlanningStore;
   private readonly accountStore: SqliteAccountStore;
+  private readonly transactionStore: SqliteTransactionStore;
 
   constructor(storage: DurableObjectStorage) {
     this.storage = storage;
@@ -33,6 +35,7 @@ export class SqliteLedgerRepository implements LedgerRepository {
     seedStarterChart(storage);
     this.planning = new SqlitePlanningStore(storage, (input) => this.insertTransactionInCurrent(input));
     this.accountStore = new SqliteAccountStore(storage);
+    this.transactionStore = new SqliteTransactionStore(storage, (input) => this.insertTransactionInCurrent(input));
   }
 
   async listAccounts(): Promise<LedgerAccount[]> {
@@ -217,10 +220,19 @@ export class SqliteLedgerRepository implements LedgerRepository {
     return { id };
   }
 
+  async reverseTransaction(id: string, actorId: string): Promise<{ id: string }> {
+    return this.transactionStore.reverseTransaction(id, actorId);
+  }
+
   async listTransactions(): Promise<LedgerTransaction[]> {
     const rows = this.storage.sql.exec(
       `SELECT tx.id,tx.occurred_on AS occurredOn,tx.description,tx.kind,tx.status,tx.source,
-              tx.created_at AS createdAt,
+              tx.created_at AS createdAt,tx.due_on AS dueOn,
+              tx.loan_interest_bps AS loanInterestBps,tx.loan_fee_minor AS loanFeeMinor,
+              tx.reverses_transaction_id AS reversesTransactionId,
+              (SELECT reversal.id FROM transactions reversal
+               WHERE reversal.reverses_transaction_id=tx.id AND reversal.status='posted'
+               LIMIT 1) AS reversedByTransactionId,
               json_group_array(json_object(
                 'accountId',posting.account_id,
                 'amountMinor',posting.amount_minor,
@@ -240,6 +252,11 @@ export class SqliteLedgerRepository implements LedgerRepository {
       status: "posted",
       source: String(row.source),
       createdAt: String(row.createdAt),
+      dueOn: nullableString(row.dueOn),
+      loanInterestBps: row.loanInterestBps === null ? null : Number(row.loanInterestBps),
+      loanFeeMinor: row.loanFeeMinor === null ? null : Number(row.loanFeeMinor),
+      reversesTransactionId: nullableString(row.reversesTransactionId),
+      reversedByTransactionId: nullableString(row.reversedByTransactionId),
       postings: parsePostings(row.postings),
     }));
   }
@@ -342,14 +359,19 @@ export class SqliteLedgerRepository implements LedgerRepository {
     const now = new Date().toISOString();
     this.storage.sql.exec(
       `INSERT INTO transactions
-       (id,occurred_on,description,kind,status,clearing_status,source,external_id,notes,created_by,version,created_at,updated_at)
-       VALUES (?,?,?,?,'posted','uncleared',?,?,?,?,1,?,?)`,
+       (id,occurred_on,description,kind,status,clearing_status,source,external_id,due_on,
+        loan_interest_bps,loan_fee_minor,reverses_transaction_id,notes,created_by,version,created_at,updated_at)
+       VALUES (?,?,?,?,'posted','uncleared',?,?,?,?,?,?,?,?,1,?,?)`,
       id,
       input.occurredOn,
       input.description,
       input.kind,
       input.source,
       input.externalId,
+      input.dueOn ?? null,
+      input.loanInterestBps ?? null,
+      input.loanFeeMinor ?? null,
+      input.reversesTransactionId ?? null,
       input.notes ?? null,
       input.createdBy,
       now,

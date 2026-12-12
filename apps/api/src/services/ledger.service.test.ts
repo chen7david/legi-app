@@ -3,10 +3,22 @@ import { createLedgerService } from "./ledger.service";
 import type { Budget, LedgerAccount, LedgerRepository, RecurringPayment } from "../ports/ledger.repository";
 
 function makeRepository(): LedgerRepository & {
-  created: Array<{ kind: string; postings: Array<{ accountId: string; amountMinor: number }> }>;
+  created: Array<{
+    kind: string;
+    postings: Array<{ accountId: string; amountMinor: number }>;
+    dueOn?: string;
+    loanInterestBps?: number;
+    loanFeeMinor?: number;
+  }>;
   accountActions: string[];
 } {
-  const created: Array<{ kind: string; postings: Array<{ accountId: string; amountMinor: number }> }> = [];
+  const created: Array<{
+    kind: string;
+    postings: Array<{ accountId: string; amountMinor: number }>;
+    dueOn?: string;
+    loanInterestBps?: number;
+    loanFeeMinor?: number;
+  }> = [];
   const accountActions: string[] = [];
   const accounts: LedgerAccount[] = [
     { id: "bank", name: "Chequing", type: "asset", currency: "CAD", archivedAt: null, parentId: null, personId: null, isSystem: false, balanceMinor: 0 },
@@ -32,9 +44,16 @@ function makeRepository(): LedgerRepository & {
     async listPeople() { return []; },
     async createPerson() { return { id: "person", receivableAccountId: "receivable", payableAccountId: "payable" }; },
     async createTransaction(input) {
-      created.push({ kind: input.kind, postings: input.postings });
+      created.push({
+        kind: input.kind,
+        postings: input.postings,
+        ...(input.dueOn === undefined ? {} : { dueOn: input.dueOn }),
+        ...(input.loanInterestBps === undefined ? {} : { loanInterestBps: input.loanInterestBps }),
+        ...(input.loanFeeMinor === undefined ? {} : { loanFeeMinor: input.loanFeeMinor }),
+      });
       return { id: "transaction" };
     },
+    async reverseTransaction() { return { id: "reversal" }; },
     async listTransactions() { return []; },
     async dashboard() {
       return { accounts: [], people: [], transactions: [] };
@@ -196,5 +215,26 @@ describe("LedgerService quick transactions", () => {
       "update:bank:Main chequing:USD",
       "archive:bank",
     ]);
+  });
+
+  it("stores agreed loan return and interest terms", async () => {
+    const repository = makeRepository();
+    const service = createLedgerService(repository);
+
+    await service.createQuickTransaction({
+      kind: "lend",
+      occurredOn: "2027-01-01",
+      description: "Loan to Alex",
+      amountMinor: 10_000,
+      currency: "CAD",
+      fromAccountId: "bank",
+      receivableAccountId: "receivable",
+      personId: "person",
+      dueOn: "2027-04-01",
+      loanInterestBps: 500,
+    }, "test-user");
+
+    expect(repository.created[0]?.dueOn).toBe("2027-04-01");
+    expect(repository.created[0]?.loanInterestBps).toBe(500);
   });
 });

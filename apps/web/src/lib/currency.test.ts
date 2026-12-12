@@ -4,6 +4,8 @@ import {
   aggregateCurrencies,
   convertMinor,
   currencyDigits,
+  currencyFlag,
+  currencyOptions,
   currencySymbol,
   exchangeRate,
   formatMoney,
@@ -49,6 +51,13 @@ const accounts: Account[] = [
 ];
 
 describe("currency display conversion", () => {
+  it("derives flags without formatting every currency option", () => {
+    expect(currencyFlag("USD")).toBe("🇺🇸");
+    expect(currencyFlag("AED")).toBe("🇦🇪");
+    expect(currencyFlag("XDR")).toBe("🌐");
+    expect(currencyOptions().every((option) => !option.label.includes("1,234"))).toBe(true);
+  });
+
   it("converts foreign minor units into the display currency without mutating native amounts", () => {
     const converted = convertMinor(10_000, "USD", "CAD", { USD: 0.7 });
     expect(converted).toBe(14_286);
@@ -98,6 +107,11 @@ describe("currency display conversion", () => {
       description: "Currency exchange",
       kind: "exchange",
       status: "posted",
+      dueOn: null,
+      loanInterestBps: null,
+      loanFeeMinor: null,
+      reversesTransactionId: null,
+      reversedByTransactionId: null,
       postings: [
         { accountId: "usd", amountMinor: -10_000, currency: "USD" },
         { accountId: "cad", amountMinor: 14_286, currency: "CAD" },

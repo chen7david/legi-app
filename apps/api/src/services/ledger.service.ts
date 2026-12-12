@@ -57,6 +57,7 @@ export function createLedgerService(repository: LedgerRepository) {
       currency: input.currency ?? "USD",
     }),
     listTransactions: () => repository.listTransactions(),
+    reverseTransaction: (id: string, actorId: string) => repository.reverseTransaction(id, actorId),
     listRecurringPayments: () => repository.listRecurringPayments(),
     listBudgets: (asOf: string) => repository.listBudgets(asOf),
 
@@ -209,6 +210,9 @@ export function createLedgerService(repository: LedgerRepository) {
         postings,
         source,
         externalId: input.externalId ?? null,
+        ...(input.dueOn === undefined ? {} : { dueOn: input.dueOn }),
+        ...(input.loanInterestBps === undefined ? {} : { loanInterestBps: input.loanInterestBps }),
+        ...(input.loanFeeMinor === undefined ? {} : { loanFeeMinor: input.loanFeeMinor }),
         ...(input.notes === undefined ? {} : { notes: input.notes }),
         createdBy: actorId,
       });
@@ -230,6 +234,9 @@ export function createLedgerService(repository: LedgerRepository) {
         postings,
         source: "manual",
         externalId: input.externalId ?? null,
+        ...(input.dueOn === undefined ? {} : { dueOn: input.dueOn }),
+        ...(input.loanInterestBps === undefined ? {} : { loanInterestBps: input.loanInterestBps }),
+        ...(input.loanFeeMinor === undefined ? {} : { loanFeeMinor: input.loanFeeMinor }),
         ...(input.notes === undefined ? {} : { notes: input.notes }),
         createdBy: actorId,
       });
