@@ -1,55 +1,71 @@
 import { useState } from "react";
+import { Plus, Trash2, WalletCards } from "lucide-react";
 import { BrandMark, ThemeToggle } from "../../components/brand";
-import { useToast } from "../../components/toast/ToastProvider";
-import { useAccounts } from "../accounts/hooks/use-accounts";
-import { useQuickTransaction } from "../quick-add/hooks/use-quick-transaction";
+import { useAccounts, useCreateAccount } from "../accounts/hooks/use-accounts";
 import { majorToMinor } from "../../lib/currency";
 import type { Theme } from "../../lib/theme";
 
+type AccountDraft = {
+  key: number;
+  name: string;
+  type: "asset" | "liability";
+  balance: string;
+};
+
 export function Onboarding({
   ledgerId,
+  reportingCurrency,
   theme,
   onToggleTheme,
   onDone,
 }: {
   ledgerId: string;
+  reportingCurrency: string;
   theme: Theme;
   onToggleTheme: () => void;
   onDone: (openQuickAdd?: boolean) => void;
 }) {
   const [step, setStep] = useState(1);
-  const [balances, setBalances] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<AccountDraft[]>([
+    { key: 1, name: "", type: "asset", balance: "" },
+  ]);
+  const [createdKeys, setCreatedKeys] = useState<Set<number>>(new Set());
   const [error, setError] = useState("");
   const accounts = useAccounts(ledgerId);
-  const quickTransaction = useQuickTransaction(ledgerId, { notifyOnSuccess: false });
-  const toast = useToast();
+  const createAccount = useCreateAccount(ledgerId);
 
   async function continueSetup(): Promise<void> {
     if (step === 1) {
       setError("");
+      const selected = drafts.filter((draft) => draft.name.trim());
+      if (!selected.length) {
+        setError("Add at least one account you want to track.");
+        return;
+      }
       try {
-        for (const [accountName, amountText] of Object.entries(balances)) {
-          if (!amountText.trim()) continue;
-          const account = accounts.data?.find((item) => item.name === accountName && item.isSystem);
-          if (!account) throw new Error(`${accountName} account is unavailable.`);
-          const amountMinor = majorToMinor(Number(amountText), account.currency);
+        for (const draft of selected.filter((item) => !createdKeys.has(item.key))) {
+          const parent = accounts.data?.find((account) =>
+            account.parentId === null && account.type === draft.type,
+          );
+          if (!parent) throw new Error("The account group is unavailable.");
+          const amountMinor = draft.balance.trim()
+            ? majorToMinor(Number(draft.balance), reportingCurrency)
+            : undefined;
           if (amountMinor === null) {
-            throw new Error(`Enter a valid ${accountName} starting balance.`);
+            throw new Error(`Enter a valid starting balance for ${draft.name}.`);
           }
-          if (amountMinor === 0) continue;
-          await quickTransaction.mutateAsync({
-            kind: "opening_balance",
-            accountId: account.id,
-            occurredOn: new Date().toISOString().slice(0, 10),
-            description: `${accountName} starting balance`,
-            amountMinor: Math.abs(amountMinor),
-            currency: account.currency,
+          await createAccount.mutateAsync({
+            name: draft.name.trim(),
+            type: draft.type,
+            currency: reportingCurrency,
+            parentId: parent.id,
+            ...(amountMinor === undefined || amountMinor === 0 ? {} : { openingBalanceMinor: amountMinor }),
           });
+          setCreatedKeys((current) => new Set(current).add(draft.key));
         }
-        toast.success("Starting balances saved");
         setStep(2);
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : "Unable to save starting balances.");
+        setError(caught instanceof Error ? caught.message : "Unable to create your accounts.");
       }
       return;
     }
@@ -60,22 +76,50 @@ export function Onboarding({
   return (
     <main className="auth-screen onboarding-screen">
       <div className="onboarding-topbar"><span className="wordmark"><BrandMark compact /><span>Legi</span></span><ThemeToggle theme={theme} onToggle={onToggleTheme} /></div>
-      <section className="auth-card onboarding-card">
+      <section className="auth-card onboarding-card onboarding-v2">
         <p className="eyebrow">Step {step} of 3</p>
         <h1>{step === 1 ? "Where is your money?" : step === 2 ? "Does anyone owe you money?" : "You are ready."}</h1>
-        {step === 1 && <div className="onboarding-accounts">
-          {["Chequing", "Savings", "Cash", "Credit Card"].map((accountName) => (
-            <label key={accountName}><span>{accountName}</span><input aria-label={`${accountName} starting balance`} inputMode="decimal" value={balances[accountName] ?? ""} onChange={(event) => setBalances({ ...balances, [accountName]: event.target.value })} placeholder="$0.00" /></label>
-          ))}
-        </div>}
+        {step === 1 && <>
+          <div className="onboarding-intro"><WalletCards /><p>Start with one account and add as many as you need. You decide what to call them.</p></div>
+          <div className="account-builder">
+            {drafts.map((draft, index) => (
+              <div className="account-builder-row" key={draft.key}>
+                <div className="account-builder-fields">
+                  <label><span>Account {index + 1}</span><input autoFocus={index === 0} value={draft.name} onChange={(event) => updateDraft(draft.key, { name: event.target.value })} placeholder="e.g. Main chequing" /></label>
+                  <label><span>Type</span>
+                    <select value={draft.type} onChange={(event) => updateDraft(draft.key, { type: event.target.value as AccountDraft["type"] })}>
+                      <option value="asset">Money I have</option>
+                      <option value="liability">Money I owe</option>
+                    </select>
+                  </label>
+                  <label><span>Starting balance</span><input inputMode="decimal" value={draft.balance} onChange={(event) => updateDraft(draft.key, { balance: event.target.value.replace(/[^0-9.-]/g, "") })} placeholder={`${reportingCurrency} 0.00`} /></label>
+                </div>
+                {drafts.length > 1 && <button className="subtle-icon-button" aria-label={`Remove account ${index + 1}`} onClick={() => removeDraft(draft.key)}><Trash2 /></button>}
+              </div>
+            ))}
+          </div>
+          <button className="add-account-row" onClick={addDraft}><Plus /> Add another account</button>
+        </>}
         {step === 2 && <p className="auth-tagline">Add people later, or skip this step for now.</p>}
-        {step === 3 && <p className="auth-tagline">Your ledger is ready for its first expense.</p>}
+        {step === 3 && <p className="auth-tagline">Your ledger is ready for its first payment.</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="save-button" disabled={quickTransaction.isPending || accounts.isLoading} onClick={() => void continueSetup()}>
-          {quickTransaction.isPending ? "Saving…" : step === 3 ? "Add my first expense" : "Continue"}
+        <button className="save-button" disabled={createAccount.isPending || accounts.isLoading} onClick={() => void continueSetup()}>
+          {createAccount.isPending ? "Creating accounts…" : step === 3 ? "Record first payment" : step === 1 ? "Create accounts and continue" : "Continue"}
         </button>
         {step === 2 && <button className="link-button" onClick={() => setStep(3)}>Skip for now</button>}
       </section>
     </main>
   );
+
+  function addDraft(): void {
+    setDrafts((current) => [...current, { key: Date.now(), name: "", type: "asset", balance: "" }]);
+  }
+
+  function removeDraft(key: number): void {
+    setDrafts((current) => current.filter((draft) => draft.key !== key));
+  }
+
+  function updateDraft(key: number, patch: Partial<AccountDraft>): void {
+    setDrafts((current) => current.map((draft) => draft.key === key ? { ...draft, ...patch } : draft));
+  }
 }

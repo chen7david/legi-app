@@ -1,5 +1,6 @@
 import type {
   AccountCreateInput,
+  AccountUpdateInput,
   BudgetCreateInput,
   PersonCreateInput,
   RecurringPaymentCreateInput,
@@ -35,6 +36,14 @@ export class DurableObjectLedgerRepository implements LedgerRepository {
 
   createAccount(input: AccountCreateInput): Promise<{ id: string }> {
     return this.request("/accounts", "POST", input);
+  }
+
+  updateAccount(id: string, input: AccountUpdateInput): Promise<void> {
+    return this.request(`/accounts/${encodeURIComponent(id)}`, "PATCH", input);
+  }
+
+  archiveAccount(id: string): Promise<void> {
+    return this.request(`/accounts/${encodeURIComponent(id)}`, "DELETE");
   }
 
   listPeople(): Promise<LedgerPerson[]> {

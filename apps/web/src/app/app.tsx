@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { BrandMark, ThemeToggle } from "../components/brand";
 import { CreateAccountSheet } from "../features/accounts/CreateAccountSheet";
+import { EditAccountSheet } from "../features/accounts/EditAccountSheet";
 import { Activity } from "../features/activity/Activity";
 import { Welcome } from "../features/auth/Welcome";
 import { useSession, useSignOut } from "../features/auth/hooks/use-session";
@@ -21,6 +22,7 @@ import { QuickAdd } from "../features/quick-add/QuickAdd";
 import { More } from "../features/settings/More";
 import { useFxRates } from "../hooks/use-fx-rates";
 import { initialTheme, type Theme } from "../lib/theme";
+import type { Account } from "./api";
 
 type Tab = "home" | "activity" | "people" | "planning" | "more";
 
@@ -28,6 +30,7 @@ export function App() {
   const [tab, setTab] = useState<Tab>("home");
   const [quickOpen, setQuickOpen] = useState(false);
   const [accountFormOpen, setAccountFormOpen] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [displayCurrency, setDisplayCurrency] = useState("CAD");
 
@@ -86,6 +89,7 @@ export function App() {
   if (onboardingFlag && transactionHistory.data?.length === 0) {
     return <Onboarding
       ledgerId={ledger.ledgerId}
+      reportingCurrency={ledger.reportingCurrency}
       theme={theme}
       onToggleTheme={toggleTheme}
       onDone={(openQuickAdd) => {
@@ -112,7 +116,8 @@ export function App() {
           error={dashboard.error instanceof Error ? dashboard.error.message : ""}
           displayCurrency={displayCurrency}
           fxSnapshot={fxRates.data}
-          onViewAccounts={() => setAccountFormOpen(true)}
+          onAddAccount={() => setAccountFormOpen(true)}
+          onEditAccount={setEditingAccount}
           onViewActivity={() => setTab("activity")}
         />}
         {tab === "activity" && <Activity ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} />}
@@ -139,6 +144,7 @@ export function App() {
       </nav>
       {quickOpen && <QuickAdd ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} onClose={() => setQuickOpen(false)} />}
       {accountFormOpen && <CreateAccountSheet ledgerId={ledger.ledgerId} onClose={() => setAccountFormOpen(false)} />}
+      {editingAccount && <EditAccountSheet ledgerId={ledger.ledgerId} account={editingAccount} onClose={() => setEditingAccount(null)} />}
     </div>
   );
 }

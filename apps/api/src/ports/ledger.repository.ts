@@ -1,5 +1,6 @@
 import type {
   AccountCreateInput,
+  AccountUpdateInput,
   BudgetCreateInput,
   PersonCreateInput,
   RecurringCadence,
@@ -110,6 +111,8 @@ export interface LedgerRepository {
   listAccounts(): Promise<LedgerAccount[]>;
   ensureCurrencyExchangeAccount(currency: string): Promise<{ id: string }>;
   createAccount(input: AccountCreateInput): Promise<{ id: string }>;
+  updateAccount(id: string, input: AccountUpdateInput): Promise<void>;
+  archiveAccount(id: string): Promise<void>;
   listPeople(): Promise<LedgerPerson[]>;
   createPerson(input: PersonCreateInput & { currency: string }): Promise<{
     id: string;

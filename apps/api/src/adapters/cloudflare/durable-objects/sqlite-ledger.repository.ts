@@ -1,6 +1,7 @@
 import { minorUnits, validatePostings } from "@legi/domain";
 import type {
   AccountCreateInput,
+  AccountUpdateInput,
   BudgetCreateInput,
   PersonCreateInput,
   RecurringPaymentCreateInput,
@@ -19,15 +20,19 @@ import {
 import { initializeLedgerSchema } from "./ledger-schema";
 import { nullableString, parsePostings } from "./ledger-mapper";
 import { SqlitePlanningStore } from "./sqlite-planning.store";
+import { ensureOpeningEquity, ensureParentAccount, insertSystemAccount, seedStarterChart } from "./ledger-chart";
+import { SqliteAccountStore } from "./sqlite-account.store";
 export class SqliteLedgerRepository implements LedgerRepository {
   private readonly storage: DurableObjectStorage;
   private readonly planning: SqlitePlanningStore;
+  private readonly accountStore: SqliteAccountStore;
 
   constructor(storage: DurableObjectStorage) {
     this.storage = storage;
     initializeLedgerSchema(storage);
-    this.seedStarterChart();
+    seedStarterChart(storage);
     this.planning = new SqlitePlanningStore(storage, (input) => this.insertTransactionInCurrent(input));
+    this.accountStore = new SqliteAccountStore(storage);
   }
 
   async listAccounts(): Promise<LedgerAccount[]> {
@@ -74,7 +79,7 @@ export class SqliteLedgerRepository implements LedgerRepository {
         now,
       );
       if (input.openingBalanceMinor !== undefined && input.openingBalanceMinor !== 0) {
-        const equityId = this.ensureOpeningEquity(input.currency, now);
+        const equityId = ensureOpeningEquity(this.storage, input.currency, now);
         const accountAmount = input.type === "liability"
           ? -input.openingBalanceMinor
           : input.openingBalanceMinor;
@@ -95,6 +100,14 @@ export class SqliteLedgerRepository implements LedgerRepository {
     return { id };
   }
 
+  updateAccount(id: string, input: AccountUpdateInput): Promise<void> {
+    return this.accountStore.updateAccount(id, input);
+  }
+
+  archiveAccount(id: string): Promise<void> {
+    return this.accountStore.archiveAccount(id);
+  }
+
   async ensureCurrencyExchangeAccount(currency: string): Promise<{ id: string }> {
     const existing = this.storage.sql.exec(
       "SELECT id FROM accounts WHERE parent_id IS NOT NULL AND name='Currency Exchange' AND type='asset' AND currency=? LIMIT 1",
@@ -103,9 +116,9 @@ export class SqliteLedgerRepository implements LedgerRepository {
     if (existing) return { id: String(existing.id) };
 
     const now = new Date().toISOString();
-    const parentId = this.ensureParentAccount("Assets", "asset", currency, now);
+    const parentId = ensureParentAccount(this.storage, "Assets", "asset", currency, now);
     const id = crypto.randomUUID();
-    this.insertSystemAccount(id, parentId, "Currency Exchange", "asset", currency, now);
+    insertSystemAccount(this.storage, id, parentId, "Currency Exchange", "asset", currency, now);
     return { id };
   }
 
@@ -163,8 +176,8 @@ export class SqliteLedgerRepository implements LedgerRepository {
         now,
         now,
       );
-      const receivableParentId = this.ensureParentAccount("Receivables", "asset", input.currency, now);
-      const payableParentId = this.ensureParentAccount("Payables", "liability", input.currency, now);
+      const receivableParentId = ensureParentAccount(this.storage, "Receivables", "asset", input.currency, now);
+      const payableParentId = ensureParentAccount(this.storage, "Payables", "liability", input.currency, now);
       this.insertPersonAccount(receivableAccountId, input.displayName, "asset", input.currency, id, receivableParentId, now);
       this.insertPersonAccount(payableAccountId, input.displayName, "liability", input.currency, id, payableParentId, now);
     });
@@ -253,72 +266,6 @@ export class SqliteLedgerRepository implements LedgerRepository {
 
   archiveBudget(id: string): Promise<void> {
     return this.planning.archiveBudget(id);
-  }
-
-  private seedStarterChart(): void {
-    if (Number(this.storage.sql.exec("SELECT COUNT(*) AS count FROM accounts").toArray()[0]?.count ?? 0) > 0) return;
-    const now = new Date().toISOString();
-    const groups: Array<[string, LedgerAccount["type"], string[]]> = [
-      ["Assets", "asset", ["Cash", "Chequing", "Savings", "Receivables", "Currency Exchange"]],
-      ["Liabilities", "liability", ["Credit Card", "Payables"]],
-      ["Income", "income", ["Salary", "Other Income", "Exchange Gain"]],
-      ["Expenses", "expense", ["Housing", "Groceries", "Dining", "Transport", "Utilities", "Subscriptions", "Health", "Entertainment", "Shopping", "Other", "Exchange Loss"]],
-      ["Equity", "equity", ["Opening Balances"]],
-    ];
-    this.storage.transactionSync(() => {
-      for (const [groupName, type, names] of groups) {
-        const parentId = crypto.randomUUID();
-        this.insertSystemAccount(parentId, null, groupName, type, "CAD", now);
-        for (const name of names) {
-          this.insertSystemAccount(crypto.randomUUID(), parentId, name, type, "CAD", now);
-        }
-      }
-    });
-  }
-
-  private insertSystemAccount(
-    id: string,
-    parentId: string | null,
-    name: string,
-    type: LedgerAccount["type"],
-    currency: string,
-    now: string,
-  ): void {
-    this.storage.sql.exec(
-      "INSERT INTO accounts (id,parent_id,name,type,currency,is_system,created_at,updated_at,version) VALUES (?,?,?,?,?,1,?,?,1)",
-      id,
-      parentId,
-      name,
-      type,
-      currency,
-      now,
-      now,
-    );
-  }
-
-  private ensureParentAccount(name: string, type: LedgerAccount["type"], currency: string, now: string): string {
-    const existing = this.storage.sql.exec(
-      "SELECT id FROM accounts WHERE parent_id IS NULL AND name=? AND type=? AND currency=? LIMIT 1",
-      name,
-      type,
-      currency,
-    ).toArray()[0];
-    if (existing) return String(existing.id);
-    const id = crypto.randomUUID();
-    this.insertSystemAccount(id, null, name, type, currency, now);
-    return id;
-  }
-
-  private ensureOpeningEquity(currency: string, now: string): string {
-    const existing = this.storage.sql.exec(
-      "SELECT id FROM accounts WHERE name='Opening Balances' AND currency=? AND type='equity' LIMIT 1",
-      currency,
-    ).toArray()[0];
-    if (existing) return String(existing.id);
-    const parentId = this.ensureParentAccount("Equity", "equity", currency, now);
-    const id = crypto.randomUUID();
-    this.insertSystemAccount(id, parentId, "Opening Balances", "equity", currency, now);
-    return id;
   }
 
   private insertPersonAccount(
