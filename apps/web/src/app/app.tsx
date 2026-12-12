@@ -72,7 +72,7 @@ export function App() {
     localStorage.setItem("legi-theme", theme);
     document.querySelector('meta[name="theme-color"]')?.setAttribute(
       "content",
-      theme === "light" ? "#f4f0e7" : "#0b1512",
+      theme === "light" ? "#0b5d4b" : "#08110e",
     );
   }, [theme]);
 
