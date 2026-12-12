@@ -44,6 +44,11 @@ export type LedgerTransaction = {
   status: "posted";
   source: string;
   createdAt: string;
+  dueOn: string | null;
+  loanInterestBps: number | null;
+  loanFeeMinor: number | null;
+  reversesTransactionId: string | null;
+  reversedByTransactionId: string | null;
   postings: Posting[];
 };
 
@@ -55,6 +60,10 @@ export type CreateTransactionRecord = {
   source: "manual" | "import" | "api" | "recurring";
   externalId: string | null;
   notes?: string;
+  dueOn?: string;
+  loanInterestBps?: number;
+  loanFeeMinor?: number;
+  reversesTransactionId?: string;
   createdBy: string;
 };
 
@@ -121,6 +130,7 @@ export interface LedgerRepository {
     payableAccountId: string;
   }>;
   createTransaction(input: CreateTransactionRecord): Promise<{ id: string }>;
+  reverseTransaction(id: string, actorId: string): Promise<{ id: string }>;
   listTransactions(): Promise<LedgerTransaction[]>;
   dashboard(): Promise<Dashboard>;
   listRecurringPayments(): Promise<RecurringPayment[]>;

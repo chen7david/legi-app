@@ -70,6 +70,10 @@ export function QuickAdd({
   const [categoryAccountId, setCategoryAccountId] = useState("");
   const [incomeAccountId, setIncomeAccountId] = useState("");
   const [personId, setPersonId] = useState("");
+  const [loanDueOn, setLoanDueOn] = useState("");
+  const [loanChargeType, setLoanChargeType] = useState<"none" | "interest" | "flat">("none");
+  const [loanInterestRate, setLoanInterestRate] = useState("");
+  const [loanFee, setLoanFee] = useState("");
   const [error, setError] = useState("");
   const accountsQuery = useAccounts(ledgerId);
   const peopleQuery = usePeople(ledgerId, kind === "lend" || kind === "borrow");
@@ -184,6 +188,25 @@ export function QuickAdd({
       if (kind === "lend") {
         input.fromAccountId = selectedFundingId;
         input.receivableAccountId = person.receivableAccountId;
+        if (loanDueOn) input.dueOn = loanDueOn;
+        if (loanChargeType === "interest") {
+          const rate = Number(loanInterestRate);
+          if (!Number.isFinite(rate) || rate <= 0) {
+            setError("Enter a valid interest percentage.");
+            return;
+          }
+          input.loanInterestBps = Math.round(rate * 100);
+        }
+        if (loanChargeType === "flat") {
+          const feeMinor = sourceAccount
+            ? majorToMinor(Number(loanFee), sourceAccount.currency)
+            : null;
+          if (feeMinor === null || feeMinor <= 0) {
+            setError("Enter a valid flat fee.");
+            return;
+          }
+          input.loanFeeMinor = feeMinor;
+        }
       } else {
         input.toAccountId = selectedDestinationId;
         input.payableAccountId = person.payableAccountId;
@@ -227,6 +250,7 @@ export function QuickAdd({
             <div><b>Money leaving your ledger</b><p>This works like a card payment or withdrawal. Choose the account you paid from and the category; the merchant does not need a Legi account.</p></div>
           </div>
           <AccountSelect label="Paid from" value={selectedFundingId} accounts={fundingAccounts} onChange={setFromAccountId} placeholder="Choose the account you paid from" />
+          {sourcePreview && <AccountBalanceHint account={sourcePreview} />}
           <AccountSelect label="Expense category" value={selectedCategoryId} accounts={expenseAccounts} onChange={setCategoryAccountId} placeholder="Choose an expense category" />
           {!expenseAccounts.length && sourcePreview && <p className="field-hint">Other ({sourcePreview.currency}) will be created automatically.</p>}
         </>}
@@ -236,14 +260,15 @@ export function QuickAdd({
             <div><b>Money arriving from outside</b><p>This works like a deposit. The payer does not need a Legi account, and you do not need access to their account.</p></div>
           </div>
           <AccountSelect label="Deposit into" value={selectedDestinationId} accounts={assetAccounts} onChange={setToAccountId} placeholder="Choose where the money landed" />
+          {destinationPreview && <AccountBalanceHint account={destinationPreview} />}
           <AccountSelect label="Income category" value={selectedIncomeId} accounts={incomeAccounts} onChange={setIncomeAccountId} placeholder="Choose an income category" />
           {!incomeAccounts.length && destinationPreview && <p className="field-hint">Other Income ({destinationPreview.currency}) will be created automatically.</p>}
         </>}
         {kind === "transfer" && <>
           <div className="transfer-panels">
-            <div><span>From</span><AccountSelect label="" value={selectedFundingId} accounts={assetAccounts} onChange={setFromAccountId} hideLabel /></div>
+            <div><span>From</span><AccountSelect label="" value={selectedFundingId} accounts={assetAccounts} onChange={setFromAccountId} hideLabel />{sourcePreview && <AccountBalanceHint account={sourcePreview} compact />}</div>
             <ArrowRight />
-            <div><span>To</span><AccountSelect label="" value={selectedDestinationId} accounts={assetAccounts} onChange={setToAccountId} hideLabel /></div>
+            <div><span>To</span><AccountSelect label="" value={selectedDestinationId} accounts={assetAccounts} onChange={setToAccountId} hideLabel />{destinationPreview && <AccountBalanceHint account={destinationPreview} compact />}</div>
           </div>
           {sourcePreview && destinationPreview && (
             <div className="transfer-preview">
@@ -268,7 +293,26 @@ export function QuickAdd({
             accounts={assetAccounts}
             onChange={kind === "lend" ? setFromAccountId : setToAccountId}
           />
+          {(kind === "lend" ? sourcePreview : destinationPreview) && (
+            <AccountBalanceHint account={(kind === "lend" ? sourcePreview : destinationPreview)!} />
+          )}
         </>}
+        {kind === "lend" && (
+          <section className="loan-terms">
+            <div className="loan-terms-heading"><p className="eyebrow">Return terms</p><h3>When should it come back?</h3></div>
+            <label className="text-field"><span>Expected return date</span><input type="date" min={new Date().toISOString().slice(0, 10)} value={loanDueOn} onChange={(event) => setLoanDueOn(event.target.value)} /></label>
+            <label className="text-field"><span>Agreed charge</span>
+              <select className="select-field" value={loanChargeType} onChange={(event) => setLoanChargeType(event.target.value as typeof loanChargeType)}>
+                <option value="none">No interest or fee</option>
+                <option value="interest">Interest percentage</option>
+                <option value="flat">Flat fee</option>
+              </select>
+            </label>
+            {loanChargeType === "interest" && <label className="text-field"><span>Interest for this loan (%)</span><input inputMode="decimal" value={loanInterestRate} onChange={(event) => setLoanInterestRate(event.target.value.replace(/[^0-9.]/g, ""))} placeholder="5.00" /></label>}
+            {loanChargeType === "flat" && <CurrencyAmountInput currency={sourcePreview?.currency ?? "USD"} value={loanFee} onChange={setLoanFee} label="Flat fee" />}
+            <p className="helper-text">These terms are attached to the loan for reference. The cash movement records the principal you lend now.</p>
+          </section>
+        )}
         <label className="text-field">
           <span>{descriptionLabel(kind)}</span>
           <input
@@ -281,7 +325,15 @@ export function QuickAdd({
         {peopleQuery.error && <p className="form-error" role="alert">Could not load people: {peopleQuery.error.message}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="save-button" disabled={quickTransaction.isPending || accountsQuery.isLoading || ((kind === "lend" || kind === "borrow") && peopleQuery.isLoading)} onClick={() => void save()}>
-          {quickTransaction.isPending ? "Saving…" : kind === "transfer" ? "Review transfer" : "Save"}
+          {quickTransaction.isPending
+            ? "Saving…"
+            : kind === "transfer"
+              ? "Transfer money"
+              : kind === "income"
+                ? "Record income"
+                : kind === "expense"
+                  ? "Record payment"
+                  : "Save"}
         </button>
       </section>
     </div>
@@ -324,4 +376,19 @@ function descriptionPlaceholder(kind: QuickKind): string {
   if (kind === "income") return "Who paid you? e.g. Acme Corp or payroll";
   if (kind === "expense") return "Who did you pay?";
   return "What was it for?";
+}
+
+function AccountBalanceHint({
+  account,
+  compact = false,
+}: {
+  account: Account;
+  compact?: boolean;
+}) {
+  return (
+    <span className={`selected-account-balance ${compact ? "compact" : ""}`}>
+      <span>{account.type === "liability" ? "Current owed" : "Current balance"}</span>
+      <strong>{formatMoney(account.balanceMinor, account.currency)}</strong>
+    </span>
+  );
 }

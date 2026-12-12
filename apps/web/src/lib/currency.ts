@@ -16,20 +16,21 @@ export type CurrencyTotal = {
 };
 
 const COMMON_CURRENCIES = [
-  "CAD", "USD", "EUR", "GBP", "AUD", "NZD", "CHF", "CNY", "JPY", "KRW",
+  "USD", "CAD", "EUR", "GBP", "AUD", "NZD", "CHF", "CNY", "JPY", "KRW",
   "HKD", "SGD", "INR", "MXN", "BRL", "SEK", "NOK", "DKK", "PLN", "CZK",
   "TRY", "ZAR", "ILS", "THB", "MYR", "IDR", "PHP", "RON", "HUF", "ISK",
 ];
 
-const CURRENCY_FLAGS: Record<string, string> = {
-  AUD: "🇦🇺", BRL: "🇧🇷", CAD: "🇨🇦", CHF: "🇨🇭", CNY: "🇨🇳", CZK: "🇨🇿",
-  DKK: "🇩🇰", EUR: "🇪🇺", GBP: "🇬🇧", HKD: "🇭🇰", HUF: "🇭🇺", IDR: "🇮🇩",
-  ILS: "🇮🇱", INR: "🇮🇳", ISK: "🇮🇸", JPY: "🇯🇵", KRW: "🇰🇷", MXN: "🇲🇽",
-  MYR: "🇲🇾", NOK: "🇳🇴", NZD: "🇳🇿", PHP: "🇵🇭", PLN: "🇵🇱", RON: "🇷🇴",
-  SEK: "🇸🇪", SGD: "🇸🇬", THB: "🇹🇭", TRY: "🇹🇷", USD: "🇺🇸", ZAR: "🇿🇦",
+const CURRENCY_REGION_OVERRIDES: Record<string, string> = {
+  ANG: "CW",
+  EUR: "EU",
+  XAF: "CM",
+  XCD: "AG",
+  XOF: "SN",
+  XPF: "PF",
 };
 
-let cachedCurrencyOptions: Array<{ code: string; label: string }> | undefined;
+let cachedCurrencyOptions: Array<{ code: string; label: string; name: string }> | undefined;
 
 export function currencyDigits(currency: string): number {
   return new Intl.NumberFormat("en-CA", {
@@ -191,17 +192,28 @@ export function transactionDisplayAmount(transaction: Transaction): {
 }
 
 export function currencyFlag(currency: string): string {
-  return CURRENCY_FLAGS[currency] ?? "◈";
+  const code = currency.toUpperCase();
+  if (code.startsWith("X") && !CURRENCY_REGION_OVERRIDES[code]) return "🌐";
+  const region = CURRENCY_REGION_OVERRIDES[code] ?? code.slice(0, 2);
+  if (!/^[A-Z]{2}$/.test(region)) return "🌐";
+  return String.fromCodePoint(...[...region].map((letter) => 127397 + letter.charCodeAt(0)));
 }
 
-export function currencyOptions(): Array<{ code: string; label: string }> {
+export function currencyOptions(): Array<{ code: string; label: string; name: string }> {
   if (cachedCurrencyOptions) return cachedCurrencyOptions;
   const supported = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] })
     .supportedValuesOf?.("currency") ?? COMMON_CURRENCIES;
-  const codes = [...new Set([...COMMON_CURRENCIES, ...supported])].sort();
+  const codes = [
+    ...COMMON_CURRENCIES,
+    ...supported.filter((code) => !COMMON_CURRENCIES.includes(code)).sort(),
+  ];
+  const displayNames = "DisplayNames" in Intl
+    ? new Intl.DisplayNames(["en"], { type: "currency" })
+    : null;
   cachedCurrencyOptions = codes.map((code) => ({
     code,
-    label: `${currencyFlag(code)} ${code} · ${formatMoney(123456, code)}`,
+    label: `${currencyFlag(code)} ${code}`,
+    name: displayNames?.of(code) ?? code,
   }));
   return cachedCurrencyOptions;
 }

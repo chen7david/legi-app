@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Plus, Trash2, WalletCards } from "lucide-react";
 import { BrandMark, ThemeToggle } from "../../components/brand";
 import { CurrencyAmountInput } from "../../components/currency-amount-input";
+import { CurrencySelect } from "../../components/currency-select";
 import { useAccounts, useCreateAccount } from "../accounts/hooks/use-accounts";
-import { currencyOptions, majorToMinor } from "../../lib/currency";
+import { majorToMinor } from "../../lib/currency";
 import type { Theme } from "../../lib/theme";
 
 type AccountDraft = {
@@ -92,11 +93,11 @@ export function Onboarding({
                       <option value="liability">Money I owe</option>
                     </select>
                   </label>
-                  <label><span>Currency</span>
-                    <select value={draft.currency} onChange={(event) => updateDraft(draft.key, { currency: event.target.value, balance: "" })}>
-                      {currencyOptions().map((option) => <option key={option.code} value={option.code}>{option.code}</option>)}
-                    </select>
-                  </label>
+                  <CurrencySelect
+                    compact
+                    value={draft.currency}
+                    onChange={(currency) => updateDraft(draft.key, { currency, balance: "" })}
+                  />
                   <CurrencyAmountInput
                     currency={draft.currency}
                     value={draft.balance}
