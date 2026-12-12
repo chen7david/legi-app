@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   ChartNoAxesColumnIncreasing,
@@ -8,20 +7,18 @@ import {
   Sparkles,
   WalletCards,
 } from "lucide-react";
-import { api } from "../../app/api";
-import { authClient } from "../../app/auth-client";
 import { BrandMark, GoogleIcon, ThemeToggle } from "../../components/brand";
 import type { Theme } from "../../lib/theme";
+import { useAuthProviders } from "./hooks/use-session";
+import { useEmailAuth, useGoogleSignIn } from "./hooks/use-email-auth";
 
 export function Welcome({
   theme,
   onToggleTheme,
-  onSuccess,
   initialError,
 }: {
   theme: Theme;
   onToggleTheme: () => void;
-  onSuccess: () => void;
   initialError: string;
 }) {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
@@ -29,36 +26,26 @@ export function Welcome({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const queryClient = useQueryClient();
-  const providers = useQuery({ queryKey: ["auth-providers"], queryFn: api.authProviders });
+  const emailAuth = useEmailAuth();
+  const googleSignIn = useGoogleSignIn();
+  const providers = useAuthProviders();
 
   async function submitEmail(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setError("");
-    setSubmitting(true);
     try {
-      const result = mode === "signin"
-        ? await authClient.signIn.email({ email, password })
-        : await authClient.signUp.email({ name, email, password });
-      if (result.error) {
-        setError(result.error.message ?? "Unable to sign in.");
-        return;
-      }
-      await queryClient.invalidateQueries({ queryKey: ["session"] });
-      onSuccess();
+      await emailAuth.mutateAsync(mode === "signin"
+        ? { mode, email, password }
+        : { mode, name, email, password });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to sign in.");
-    } finally {
-      setSubmitting(false);
     }
   }
 
   async function signInWithGoogle(): Promise<void> {
     setError("");
     try {
-      const result = await authClient.signIn.social({ provider: "google", callbackURL: "/" });
-      if (result.error) setError(result.error.message ?? "Google sign-in failed.");
+      await googleSignIn.mutateAsync();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Google sign-in failed.");
     }
@@ -131,9 +118,9 @@ export function Welcome({
             <label className="text-field"><span>Password</span><input required type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === "signin" ? "current-password" : "new-password"} placeholder="At least 8 characters" /></label>
             {providers.error && <p className="form-error" role="alert">Could not load sign-in providers: {providers.error.message}</p>}
             {(error || initialError) && <p className="form-error" role="alert">{error || initialError}</p>}
-            <button className="save-button auth-submit" type="submit" disabled={submitting}>
-              {submitting ? "Please wait…" : mode === "signin" ? "Sign in to Legi" : "Create my ledger"}
-              {!submitting && <ArrowRight />}
+            <button className="save-button auth-submit" type="submit" disabled={emailAuth.isPending}>
+              {emailAuth.isPending ? "Please wait…" : mode === "signin" ? "Sign in to Legi" : "Create my ledger"}
+              {!emailAuth.isPending && <ArrowRight />}
             </button>
           </form>
           <button className="link-button auth-switch" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>

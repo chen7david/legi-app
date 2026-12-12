@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ChartNoAxesColumnIncreasing,
   Ellipsis,
@@ -7,13 +6,13 @@ import {
   Plus,
   Users,
 } from "lucide-react";
-import { api } from "./api";
-import { authClient } from "./auth-client";
 import { BrandMark, ThemeToggle } from "../components/brand";
 import { CreateAccountSheet } from "../features/accounts/CreateAccountSheet";
 import { Activity } from "../features/activity/Activity";
 import { Welcome } from "../features/auth/Welcome";
+import { useSession, useSignOut } from "../features/auth/hooks/use-session";
 import { Home } from "../features/dashboard/Home";
+import { useDashboard, useMe, useTransactions } from "../features/ledger/hooks/use-ledger-data";
 import { Onboarding } from "../features/onboarding/Onboarding";
 import { People } from "../features/people/People";
 import { QuickAdd } from "../features/quick-add/QuickAdd";
@@ -27,10 +26,8 @@ export function App() {
   const [tab, setTab] = useState<Tab>("home");
   const [quickOpen, setQuickOpen] = useState(false);
   const [accountFormOpen, setAccountFormOpen] = useState(false);
-  const [authError, setAuthError] = useState("");
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [displayCurrency, setDisplayCurrency] = useState("CAD");
-  const queryClient = useQueryClient();
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -41,34 +38,15 @@ export function App() {
     );
   }, [theme]);
 
-  const sessionQuery = useQuery({
-    queryKey: ["session"],
-    queryFn: async () => {
-      const result = await authClient.getSession();
-      if (result.error) throw new Error(result.error.message);
-      return result.data;
-    },
-    retry: false,
-  });
+  const sessionQuery = useSession();
   const user = sessionQuery.data?.user;
-  const meQuery = useQuery({
-    queryKey: ["me", user?.id],
-    queryFn: api.me,
-    enabled: Boolean(user),
-  });
+  const meQuery = useMe(user?.id);
   const ledger = meQuery.data?.ledgers[0];
-  const dashboard = useQuery({
-    queryKey: ["dashboard", ledger?.ledgerId],
-    queryFn: () => api.dashboard(ledger!.ledgerId),
-    enabled: Boolean(ledger),
-  });
+  const dashboard = useDashboard(ledger?.ledgerId);
   const onboardingFlag = user ? localStorage.getItem(`legi-onboarded:${user.id}`) !== "true" : false;
-  const transactionHistory = useQuery({
-    queryKey: ["transactions", ledger?.ledgerId],
-    queryFn: () => api.transactions(ledger!.ledgerId),
-    enabled: Boolean(onboardingFlag && ledger),
-  });
+  const transactionHistory = useTransactions(ledger?.ledgerId, onboardingFlag);
   const fxRates = useFxRates(displayCurrency);
+  const signOut = useSignOut();
 
   useEffect(() => {
     if (!ledger) return;
@@ -84,20 +62,6 @@ export function App() {
 
   const toggleTheme = () => setTheme((current) => current === "light" ? "dark" : "light");
 
-  async function signOut(): Promise<void> {
-    setAuthError("");
-    try {
-      const result = await authClient.signOut();
-      if (result.error) {
-        setAuthError(result.error.message ?? "Unable to sign out.");
-        return;
-      }
-      await queryClient.invalidateQueries({ queryKey: ["session"] });
-    } catch (caught) {
-      setAuthError(caught instanceof Error ? caught.message : "Unable to sign out.");
-    }
-  }
-
   if (sessionQuery.isLoading) {
     return <main className="auth-screen"><div className="skeleton auth-skeleton" /></main>;
   }
@@ -105,7 +69,6 @@ export function App() {
     return <Welcome
       theme={theme}
       onToggleTheme={toggleTheme}
-      onSuccess={() => queryClient.invalidateQueries({ queryKey: ["session"] })}
       initialError={sessionQuery.error instanceof Error ? sessionQuery.error.message : ""}
     />;
   }
@@ -126,7 +89,6 @@ export function App() {
       onDone={(openQuickAdd) => {
         localStorage.setItem(`legi-onboarded:${user.id}`, "true");
         if (openQuickAdd) setQuickOpen(true);
-        void queryClient.invalidateQueries();
       }}
     />;
   }
@@ -158,8 +120,8 @@ export function App() {
           onChangeDisplayCurrency={changeDisplayCurrency}
           fxSnapshot={fxRates.data}
           onAddAccount={() => setAccountFormOpen(true)}
-          onSignOut={() => { void signOut(); }}
-          error={authError}
+          onSignOut={() => signOut.mutate()}
+          error={signOut.error instanceof Error ? signOut.error.message : ""}
         />}
       </main>
       <nav className="bottom-nav" aria-label="Primary navigation">

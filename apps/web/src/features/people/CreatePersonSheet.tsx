@@ -1,36 +1,30 @@
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { api } from "../../app/api";
 import { CurrencySelect } from "../../components/currency-select";
+import { useCreatePerson } from "./hooks/use-people";
 
 export function CreatePersonSheet({ ledgerId, onClose }: { ledgerId: string; onClose: () => void }) {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [currency, setCurrency] = useState("CAD");
   const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const queryClient = useQueryClient();
+  const createPerson = useCreatePerson(ledgerId);
 
   async function save(): Promise<void> {
     if (!displayName.trim()) {
       setError("Enter a name.");
       return;
     }
-    setSaving(true);
     setError("");
     try {
-      await api.createPerson(ledgerId, {
+      await createPerson.mutateAsync({
         displayName: displayName.trim(),
         currency,
         ...(email.trim() ? { email: email.trim() } : {}),
       });
-      await queryClient.invalidateQueries();
       onClose();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to add person.");
-    } finally {
-      setSaving(false);
     }
   }
 
@@ -42,7 +36,7 @@ export function CreatePersonSheet({ ledgerId, onClose }: { ledgerId: string; onC
         <label className="text-field"><span>Email (optional)</span><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" /></label>
         <CurrencySelect value={currency} onChange={setCurrency} />
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="save-button" disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Add person"}</button>
+        <button className="save-button" disabled={createPerson.isPending} onClick={() => void save()}>{createPerson.isPending ? "Saving…" : "Add person"}</button>
       </section>
     </div>
   );

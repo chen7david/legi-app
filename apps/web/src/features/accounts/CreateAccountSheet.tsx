@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { api } from "../../app/api";
 import { CurrencySelect } from "../../components/currency-select";
 import { majorToMinor } from "../../lib/currency";
+import { useAccounts, useCreateAccount } from "./hooks/use-accounts";
 
 export function CreateAccountSheet({ ledgerId, onClose }: { ledgerId: string; onClose: () => void }) {
   const [name, setName] = useState("");
@@ -11,9 +10,8 @@ export function CreateAccountSheet({ ledgerId, onClose }: { ledgerId: string; on
   const [currency, setCurrency] = useState("CAD");
   const [openingBalance, setOpeningBalance] = useState("");
   const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const accounts = useQuery({ queryKey: ["accounts", ledgerId], queryFn: () => api.accounts(ledgerId) });
-  const queryClient = useQueryClient();
+  const accounts = useAccounts(ledgerId);
+  const createAccount = useCreateAccount(ledgerId);
 
   async function save(): Promise<void> {
     const parent = accounts.data?.find((account) => account.parentId === null && account.type === type);
@@ -28,22 +26,18 @@ export function CreateAccountSheet({ ledgerId, onClose }: { ledgerId: string; on
       return;
     }
 
-    setSaving(true);
     setError("");
     try {
-      await api.createAccount(ledgerId, {
+      await createAccount.mutateAsync({
         name: name.trim(),
         type,
         currency,
         parentId: parent.id,
         ...(amountMinor === undefined || amountMinor === 0 ? {} : { openingBalanceMinor: amountMinor }),
       });
-      await queryClient.invalidateQueries();
       onClose();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to create account.");
-    } finally {
-      setSaving(false);
     }
   }
 
@@ -64,7 +58,7 @@ export function CreateAccountSheet({ ledgerId, onClose }: { ledgerId: string; on
         {(type === "asset" || type === "liability") && <label className="text-field"><span>Opening balance (optional)</span><input inputMode="decimal" value={openingBalance} onChange={(event) => setOpeningBalance(event.target.value)} placeholder="0.00" /></label>}
         {accounts.error && <p className="form-error" role="alert">Could not load account groups: {accounts.error.message}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="save-button" disabled={saving || accounts.isLoading} onClick={() => void save()}>{saving ? "Saving…" : "Create account"}</button>
+        <button className="save-button" disabled={createAccount.isPending || accounts.isLoading} onClick={() => void save()}>{createAccount.isPending ? "Saving…" : "Create account"}</button>
       </section>
     </div>
   );

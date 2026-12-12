@@ -1,7 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
-import { api } from "../../app/api";
 import { MoneyValue } from "../../components/money";
+import { useTransactions } from "../ledger/hooks/use-ledger-data";
 import type { FxRateSnapshot } from "../../lib/currency";
 import { transactionDisplayAmount } from "../../lib/currency";
 
@@ -14,10 +13,7 @@ export function Activity({
   displayCurrency: string;
   fxSnapshot?: FxRateSnapshot | undefined;
 }) {
-  const transactions = useQuery({
-    queryKey: ["transactions", ledgerId],
-    queryFn: () => api.transactions(ledgerId),
-  });
+  const transactions = useTransactions(ledgerId);
   const rates = fxSnapshot?.rates ?? {};
   return (
     <section className="screen">

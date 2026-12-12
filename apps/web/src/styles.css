@@ -530,6 +530,13 @@ h1, h2, h3 { letter-spacing: -.035em; }
 .transfer-preview strong { font-size: 16px; }
 .transfer-rate { display: block; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--ink); font-size: 11px; font-weight: 700; }
 .transfer-source { display: block; margin-top: 5px; color: var(--muted); font-size: 9px; }
+.toast-region { position: fixed; z-index: 100; right: 18px; bottom: calc(92px + var(--safe-bottom)); width: min(380px, calc(100vw - 36px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.toast { min-height: 54px; display: grid; grid-template-columns: 28px 1fr 36px; align-items: center; gap: 10px; padding: 10px 10px 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--paper) 94%, transparent); box-shadow: var(--shadow); color: var(--ink); pointer-events: auto; backdrop-filter: blur(18px); animation: toast-in .18s ease-out; }
+.toast > span { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; background: var(--accent-soft); color: var(--accent); }
+.toast-error > span { background: color-mix(in srgb, var(--danger) 14%, var(--paper)); color: var(--danger); }
+.toast svg { width: 15px; height: 15px; }
+.toast p { margin: 0; font-size: 12px; font-weight: 650; line-height: 1.4; }
+.toast button { min-height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); display: grid; place-items: center; }
 .money-negative, .money-stack.money-negative > strong { color: var(--danger); }
 .row-meta { border-radius: 999px; padding: 5px 8px; background: color-mix(in srgb, var(--bg-deep) 62%, var(--paper)); color: var(--muted); font-size: 9px; font-weight: 750; text-transform: capitalize; }
 .empty { margin: 0; padding: 30px 18px; color: var(--muted); font-size: 13px; text-align: center; }
@@ -599,6 +606,7 @@ h1, h2, h3 { letter-spacing: -.035em; }
 
 @keyframes sheet-in { from { transform: translateY(28px); opacity: 0; } }
 @keyframes shimmer { to { background-position: -200% 0; } }
+@keyframes toast-in { from { transform: translateY(8px); opacity: 0; } }
 
 @media (max-width: 960px) {
   .hero { grid-template-columns: 1fr; min-height: auto; padding-top: 40px; }
@@ -647,6 +655,7 @@ h1, h2, h3 { letter-spacing: -.035em; }
   .transfer-panels { grid-template-columns: 1fr; }
   .transfer-panels > svg { margin: -5px auto; transform: rotate(90deg); }
   .quick-sheet { max-height: 92vh; }
+  .toast-region { right: 14px; bottom: calc(92px + var(--safe-bottom)); width: calc(100vw - 28px); }
   .auth-card { padding: 22px 18px; }
   .onboarding-accounts { grid-template-columns: 1fr; }
 }
@@ -695,6 +704,7 @@ h1, h2, h3 { letter-spacing: -.035em; }
   .screen { padding-left: 0; padding-right: 0; }
   .sheet-backdrop { left: 228px; align-items: center; justify-content: center; }
   .quick-sheet { width: 500px; max-height: 90vh; border-radius: 26px; }
+  .toast-region { right: 24px; bottom: 24px; }
 }
 
 @media (min-width: 1024px) {
