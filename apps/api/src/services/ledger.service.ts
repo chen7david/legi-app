@@ -14,7 +14,7 @@ import {
   LedgerRepositoryError,
   type CreateTransactionRecord,
   type LedgerRepository,
-} from "../repositories/ledger.repository";
+} from "../ports/ledger.repository";
 
 export class LedgerApplicationError extends Error {
   readonly code: string;

@@ -1,5 +1,5 @@
-import { DurableObjectLedgerRepository } from "../repositories/ledger.repository";
-import { SqliteLedgerRepository } from "../repositories/sqlite-ledger.repository";
+import { DurableObjectLedgerRepository } from "../adapters/cloudflare/durable-objects/ledger.repository";
+import { SqliteLedgerRepository } from "../adapters/cloudflare/durable-objects/sqlite-ledger.repository";
 import { createLedgerController } from "../controllers/ledger.controller";
 import { createLedgerService } from "../services/ledger.service";
 import { createLedgerRoutes } from "../routes/ledger.routes";

@@ -1,4 +1,4 @@
-import { minorUnits, validatePostings, type Posting } from "@legi/domain";
+import { minorUnits, validatePostings } from "@legi/domain";
 import type { AccountCreateInput, PersonCreateInput } from "@legi/shared";
 import {
   LedgerRepositoryError,
@@ -8,14 +8,17 @@ import {
   type LedgerPerson,
   type LedgerRepository,
   type LedgerTransaction,
-} from "./ledger.repository";
+} from "../../../ports/ledger.repository";
+import { initializeLedgerSchema } from "./ledger-schema";
+import { nullableString, parsePostings } from "./ledger-mapper";
 
 export class SqliteLedgerRepository implements LedgerRepository {
   private readonly storage: DurableObjectStorage;
 
   constructor(storage: DurableObjectStorage) {
     this.storage = storage;
-    this.initialize();
+    initializeLedgerSchema(storage);
+    this.seedStarterChart();
   }
 
   async listAccounts(): Promise<LedgerAccount[]> {
@@ -211,41 +214,6 @@ export class SqliteLedgerRepository implements LedgerRepository {
     };
   }
 
-  private initialize(): void {
-    this.storage.sql.exec("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)");
-    this.storage.sql.exec(`CREATE TABLE IF NOT EXISTS accounts (
-      id TEXT PRIMARY KEY,parent_id TEXT REFERENCES accounts(id),name TEXT NOT NULL,
-      type TEXT NOT NULL CHECK(type IN ('asset','liability','income','expense','equity')),
-      currency TEXT NOT NULL,person_id TEXT,is_system INTEGER NOT NULL DEFAULT 0,
-      subtype TEXT,credit_limit_minor INTEGER,statement_day INTEGER,payment_due_day INTEGER,
-      archived_at TEXT,version INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,updated_at TEXT NOT NULL
-    )`);
-    this.storage.sql.exec(`CREATE TABLE IF NOT EXISTS people (
-      id TEXT PRIMARY KEY,display_name TEXT NOT NULL,email TEXT,phone TEXT,notes TEXT,
-      linked_user_id TEXT,connection_id TEXT,archived_at TEXT,version INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL,updated_at TEXT NOT NULL
-    )`);
-    this.storage.sql.exec(`CREATE TABLE IF NOT EXISTS transactions (
-      id TEXT PRIMARY KEY,occurred_on TEXT NOT NULL,description TEXT NOT NULL,kind TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'posted' CHECK(status IN ('draft','posted','void')),
-      clearing_status TEXT NOT NULL DEFAULT 'uncleared',payee TEXT,tags_json TEXT,due_on TEXT,
-      source TEXT NOT NULL DEFAULT 'manual',external_id TEXT,reverses_transaction_id TEXT,
-      linked_transfer_id TEXT,fx_rate_to_reporting TEXT,notes TEXT,created_by TEXT NOT NULL,
-      version INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,updated_at TEXT NOT NULL
-    )`);
-    this.storage.sql.exec(`CREATE TABLE IF NOT EXISTS postings (
-      id TEXT PRIMARY KEY,transaction_id TEXT NOT NULL REFERENCES transactions(id),
-      account_id TEXT NOT NULL REFERENCES accounts(id),amount_minor INTEGER NOT NULL CHECK(amount_minor<>0),
-      currency TEXT NOT NULL,memo TEXT
-    )`);
-    this.storage.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS account_name_currency_idx ON accounts(parent_id,name,currency)");
-    this.storage.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS transaction_external_id_idx ON transactions(source,external_id) WHERE external_id IS NOT NULL");
-    this.storage.sql.exec("CREATE INDEX IF NOT EXISTS postings_account_idx ON postings(account_id)");
-    this.storage.sql.exec("CREATE INDEX IF NOT EXISTS postings_transaction_idx ON postings(transaction_id)");
-    this.storage.sql.exec("INSERT OR IGNORE INTO schema_migrations (version,applied_at) VALUES (1,?)", new Date().toISOString());
-    this.seedStarterChart();
-  }
-
   private seedStarterChart(): void {
     if (Number(this.storage.sql.exec("SELECT COUNT(*) AS count FROM accounts").toArray()[0]?.count ?? 0) > 0) return;
     const now = new Date().toISOString();
@@ -387,24 +355,4 @@ export class SqliteLedgerRepository implements LedgerRepository {
     }
     return id;
   }
-}
-
-function nullableString(value: unknown): string | null {
-  return value === null || value === undefined ? null : String(value);
-}
-
-function parsePostings(value: unknown): Posting[] {
-  if (typeof value !== "string") return [];
-  const parsed = JSON.parse(value) as Array<{
-    accountId: string;
-    amountMinor: number;
-    currency: string;
-    memo?: string | null;
-  }>;
-  return parsed.map((posting) => ({
-    accountId: posting.accountId,
-    amountMinor: minorUnits(posting.amountMinor),
-    currency: posting.currency,
-    ...(posting.memo ? { memo: posting.memo } : {}),
-  }));
 }

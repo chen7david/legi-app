@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createLedgerService } from "./ledger.service";
-import type { LedgerAccount, LedgerRepository } from "../repositories/ledger.repository";
+import type { LedgerAccount, LedgerRepository } from "../ports/ledger.repository";
 
 function makeRepository(): LedgerRepository & {
   created: Array<{ kind: string; postings: Array<{ accountId: string; amountMinor: number }> }>;

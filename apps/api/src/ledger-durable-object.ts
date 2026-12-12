@@ -1,4 +1,4 @@
-import { createLedgerDurableObjectRouter } from "./factories/ledger.factory";
+import { createLedgerDurableObjectRouter } from "./composition/ledger.factory";
 
 export class LedgerDurableObject implements DurableObject {
   private readonly router: ReturnType<typeof createLedgerDurableObjectRouter>;
