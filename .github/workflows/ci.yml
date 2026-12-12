@@ -24,6 +24,7 @@ jobs:
       - run: pnpm test
       - run: pnpm typecheck
       - run: pnpm build
+      - run: pnpm check:architecture
       - name: Validate Worker deployment artifact
         env:
           WORKER_NAME: legi-ci

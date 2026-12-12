@@ -1,6 +1,6 @@
 import type { MiddlewareHandler } from "hono";
-import { createAuth, type AuthEnvironment } from "../factories/auth.factory";
-import { D1ControlPlaneRepository, type MembershipRole } from "../repositories/control-plane.repository";
+import { createAuth, type AuthEnvironment } from "../composition/auth.factory";
+import { D1ControlPlaneRepository, type MembershipRole } from "../adapters/cloudflare/d1/control-plane.repository";
 
 export type WorkerEnvironment = AuthEnvironment & {
   LEDGER: DurableObjectNamespace;

@@ -4,6 +4,7 @@
   "packageManager": "pnpm@12.21.0",
   "scripts": {
     "build": "turbo run build",
+    "check:architecture": "node scripts/check-architecture.mjs",
     "dev": "turbo run dev --parallel",
     "lint": "turbo run lint",
     "test": "turbo run test",

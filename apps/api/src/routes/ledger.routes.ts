@@ -10,7 +10,7 @@ import {
 import { createLedgerController } from "../controllers/ledger.controller";
 import { LedgerApplicationError } from "../services/ledger.service";
 import { LedgerInvariantError } from "@legi/domain";
-import { LedgerRepositoryError } from "../repositories/ledger.repository";
+import { LedgerRepositoryError } from "../ports/ledger.repository";
 
 type LedgerController = ReturnType<typeof createLedgerController>;
 

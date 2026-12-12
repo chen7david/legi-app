@@ -2,7 +2,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { authSchema } from "@legi/db";
-import { D1ControlPlaneRepository } from "../repositories/control-plane.repository";
+import { D1ControlPlaneRepository } from "../adapters/cloudflare/d1/control-plane.repository";
 
 export type AuthEnvironment = {
   DB: D1Database;
