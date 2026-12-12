@@ -38,6 +38,17 @@ function BrandMark({ compact = false }: { compact?: boolean }) {
   );
 }
 
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 18 18" aria-hidden="true" focusable="false">
+      <path fill="#4285F4" d="M17.64 9.205c0-.638-.057-1.252-.164-1.841H9v3.482h4.844a4.14 4.14 0 0 1-1.797 2.715v2.258h2.909c1.702-1.567 2.684-3.874 2.684-6.614Z" />
+      <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.181l-2.909-2.258c-.806.54-1.835.859-3.047.859-2.344 0-4.328-1.584-5.037-3.71H.956v2.332A9 9 0 0 0 9 18Z" />
+      <path fill="#FBBC05" d="M3.963 10.71A5.41 5.41 0 0 1 3.681 9c0-.593.102-1.17.282-1.71V4.958H.956A9 9 0 0 0 0 9c0 1.452.347 2.827.956 4.042l3.007-2.332Z" />
+      <path fill="#EA4335" d="M9 3.58c1.321 0 2.507.454 3.441 1.346l2.581-2.581C13.463.892 11.43 0 9 0A9 9 0 0 0 .956 4.958L3.963 7.29C4.672 5.164 6.656 3.58 9 3.58Z" />
+    </svg>
+  );
+}
+
 function ThemeToggle({ theme, onToggle }: { theme: Theme; onToggle: () => void }) {
   const nextTheme = theme === "light" ? "dark" : "light";
   return (
@@ -269,17 +280,18 @@ function Welcome({
             <h2 id="auth-title">{mode === "signin" ? "Welcome back." : "Start with clarity."}</h2>
             <p>{mode === "signin" ? "Sign in to continue to your ledger." : "Create your personal ledger in under a minute."}</p>
           </div>
-          <button className="google-button" onClick={() => void signInWithGoogle()} disabled={providers.isLoading || !providers.data?.google}>
-            <span className="google-g">G</span>
-            Continue with Google
-          </button>
-          <div className="auth-divider"><span>or continue with email</span></div>
+          {providers.data?.google && <>
+            <button className="google-button" onClick={() => void signInWithGoogle()}>
+              <GoogleIcon />
+              Continue with Google
+            </button>
+            <div className="auth-divider"><span>or continue with email</span></div>
+          </>}
           <form onSubmit={(event) => void submitEmail(event)}>
             {mode === "signup" && <label className="text-field"><span>Name</span><input required value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" placeholder="Your name" /></label>}
             <label className="text-field"><span>Email</span><input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" placeholder="you@example.com" /></label>
             <label className="text-field"><span>Password</span><input required type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === "signin" ? "current-password" : "new-password"} placeholder="At least 8 characters" /></label>
             {providers.error && <p className="form-error" role="alert">Could not load sign-in providers: {providers.error.message}</p>}
-            {!providers.error && !providers.data?.google && <p className="helper-text">Google sign-in is temporarily unavailable.</p>}
             {(error || initialError) && <p className="form-error" role="alert">{error || initialError}</p>}
             <button className="save-button auth-submit" type="submit" disabled={submitting}>
               {submitting ? "Please wait…" : mode === "signin" ? "Sign in to Legi" : "Create my ledger"}
