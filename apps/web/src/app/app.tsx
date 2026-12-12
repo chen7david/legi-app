@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import {
   CalendarClock,
   ChartNoAxesColumnIncreasing,
-  Ellipsis,
+  CircleUserRound,
   House,
   Plus,
+  Shapes,
   Users,
 } from "lucide-react";
 import { BrandMark, ThemeToggle } from "../components/brand";
@@ -12,6 +13,7 @@ import { CreateAccountSheet } from "../features/accounts/CreateAccountSheet";
 import { EditAccountSheet } from "../features/accounts/EditAccountSheet";
 import { Activity } from "../features/activity/Activity";
 import { Welcome } from "../features/auth/Welcome";
+import { Categories } from "../features/categories/Categories";
 import { useSession, useSignOut } from "../features/auth/hooks/use-session";
 import { Home } from "../features/dashboard/Home";
 import { useDashboard, useMe, useTransactions } from "../features/ledger/hooks/use-ledger-data";
@@ -24,12 +26,13 @@ import { useFxRates } from "../hooks/use-fx-rates";
 import { initialTheme, type Theme } from "../lib/theme";
 import type { Account } from "./api";
 
-type Tab = "home" | "activity" | "people" | "planning" | "more";
+type Tab = "home" | "activity" | "people" | "planning" | "categories" | "more";
 
 export function App() {
   const [tab, setTab] = useState<Tab>("home");
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickKind, setQuickKind] = useState<QuickKind>("expense");
+  const [quickAccountId, setQuickAccountId] = useState("");
   const [accountFormOpen, setAccountFormOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [theme, setTheme] = useState<Theme>(initialTheme);
@@ -66,8 +69,9 @@ export function App() {
     localStorage.setItem(`legi-display-currency:${ledger.ledgerId}`, currency);
   }
 
-  function openQuickAdd(kind: QuickKind): void {
+  function openQuickAdd(kind: QuickKind, accountId = ""): void {
     setQuickKind(kind);
+    setQuickAccountId(accountId);
     setQuickOpen(true);
   }
 
@@ -124,13 +128,17 @@ export function App() {
           onAddAccount={() => setAccountFormOpen(true)}
           onRecordExpense={() => openQuickAdd("expense")}
           onRecordIncome={() => openQuickAdd("income")}
+          onRecordPaymentForAccount={(accountId) => openQuickAdd("expense", accountId)}
           onEditAccount={setEditingAccount}
           onViewActivity={() => setTab("activity")}
         />}
         {tab === "activity" && <Activity ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} />}
         {tab === "people" && <People ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} />}
         {tab === "planning" && <Planning ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} />}
+        {tab === "categories" && <Categories ledgerId={ledger.ledgerId} onEditAccount={setEditingAccount} />}
         {tab === "more" && <More
+          userName={user.name}
+          userEmail={user.email}
           displayCurrency={displayCurrency}
           onChangeDisplayCurrency={changeDisplayCurrency}
           fxSnapshot={fxRates.data}
@@ -147,9 +155,10 @@ export function App() {
         <button className="add-button" aria-label="Add transaction" onClick={() => openQuickAdd("expense")}><Plus /></button>
         <button className={tab === "people" ? "active" : ""} onClick={() => setTab("people")}><Users /><span>People</span></button>
         <button className={tab === "planning" ? "active" : ""} onClick={() => setTab("planning")}><CalendarClock /><span>Plan</span></button>
-        <button className={tab === "more" ? "active" : ""} onClick={() => setTab("more")}><Ellipsis /><span>More</span></button>
+        <button className={tab === "categories" ? "active" : ""} onClick={() => setTab("categories")}><Shapes /><span>Categories</span></button>
+        <button className={tab === "more" ? "active" : ""} onClick={() => setTab("more")}><CircleUserRound /><span>Settings</span></button>
       </nav>
-      {quickOpen && <QuickAdd ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} initialKind={quickKind} onClose={() => setQuickOpen(false)} />}
+      {quickOpen && <QuickAdd ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} initialKind={quickKind} initialAccountId={quickAccountId} onClose={() => setQuickOpen(false)} />}
       {accountFormOpen && <CreateAccountSheet ledgerId={ledger.ledgerId} onClose={() => setAccountFormOpen(false)} />}
       {editingAccount && <EditAccountSheet ledgerId={ledger.ledgerId} account={editingAccount} onClose={() => setEditingAccount(null)} />}
     </div>

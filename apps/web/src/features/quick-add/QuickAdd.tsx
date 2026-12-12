@@ -52,18 +52,20 @@ export function QuickAdd({
   displayCurrency,
   fxSnapshot,
   initialKind = "expense",
+  initialAccountId = "",
   onClose,
 }: {
   ledgerId: string;
   displayCurrency: string;
   fxSnapshot?: FxRateSnapshot | undefined;
   initialKind?: QuickKind;
+  initialAccountId?: string;
   onClose: () => void;
 }) {
   const [kind, setKind] = useState<QuickKind>(initialKind);
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
-  const [fromAccountId, setFromAccountId] = useState("");
+  const [fromAccountId, setFromAccountId] = useState(initialAccountId);
   const [toAccountId, setToAccountId] = useState("");
   const [categoryAccountId, setCategoryAccountId] = useState("");
   const [incomeAccountId, setIncomeAccountId] = useState("");
