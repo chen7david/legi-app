@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ArrowDownLeft, ArrowLeft, ArrowUpRight } from "lucide-react";
+import { ArrowDownLeft, ArrowLeft, ArrowUpRight, RotateCcw } from "lucide-react";
 import type { Account } from "../../app/api";
 import { MoneyValue } from "../../components/money";
 import type { FxRateSnapshot } from "../../lib/currency";
@@ -7,6 +7,7 @@ import { formatMoney } from "../../lib/currency";
 import { transactionFlowLabel } from "../../lib/transactions";
 import { useAccounts } from "./hooks/use-accounts";
 import { useTransactions } from "../ledger/hooks/use-ledger-data";
+import { useReverseTransaction } from "../activity/hooks/use-reverse-transaction";
 
 export function AccountHistory({
   ledgerId,
@@ -23,48 +24,76 @@ export function AccountHistory({
 }) {
   const accounts = useAccounts(ledgerId);
   const transactions = useTransactions(ledgerId);
+  const reverseTransaction = useReverseTransaction(ledgerId);
   const rates = fxSnapshot?.rates ?? {};
   const allAccounts = accounts.data ?? [];
+  const currentAccount = allAccounts.find((item) => item.id === account.id) ?? account;
   const entries = useMemo(() => {
     const oldestFirst = [...(transactions.data ?? [])]
-      .filter((transaction) => transaction.postings.some((posting) => posting.accountId === account.id))
+      .filter((transaction) => transaction.postings.some((posting) => posting.accountId === currentAccount.id))
       .reverse();
     let running = 0;
     return oldestFirst.map((transaction) => {
-      const posting = transaction.postings.find((item) => item.accountId === account.id);
+      const posting = transaction.postings.find((item) => item.accountId === currentAccount.id);
       const nativeDelta = posting?.amountMinor ?? 0;
-      running += account.type === "liability" ? -nativeDelta : nativeDelta;
+      running += currentAccount.type === "liability" ? -nativeDelta : nativeDelta;
       return {
         transaction,
-        impactMinor: account.type === "liability" ? -nativeDelta : nativeDelta,
+        impactMinor: currentAccount.type === "liability" ? -nativeDelta : nativeDelta,
         runningMinor: running,
       };
     }).reverse();
-  }, [account.id, account.type, transactions.data]);
+  }, [currentAccount.id, currentAccount.type, transactions.data]);
 
   return (
     <section className="screen account-history-screen">
       <button className="back-button" onClick={onBack}><ArrowLeft /> Back to overview</button>
       <header className="page-heading account-history-heading">
-        <div><p className="eyebrow">Transaction history</p><h1>{account.name}</h1></div>
-        <MoneyValue amountMinor={account.balanceMinor} currency={account.currency} displayCurrency={displayCurrency} rates={rates} className="history-total" />
+        <div><p className="eyebrow">Transaction history</p><h1>{currentAccount.name}</h1></div>
+        <MoneyValue amountMinor={currentAccount.balanceMinor} currency={currentAccount.currency} displayCurrency={displayCurrency} rates={rates} className="history-total" />
       </header>
       <div className="history-note">Every posting affecting this account is listed below with the resulting running balance.</div>
       {accounts.error && <p className="form-error" role="alert">Could not load accounts: {accounts.error.message}</p>}
       {transactions.error && <p className="form-error" role="alert">Could not load history: {transactions.error.message}</p>}
       <div className="list-card account-history-list">
         {entries.map(({ transaction, impactMinor, runningMinor }) => (
-          <div className="list-row account-history-row" key={transaction.id}>
-            <span className={`icon-disc ${impactMinor >= 0 ? "history-in" : "history-out"}`}>
-              {impactMinor >= 0 ? <ArrowDownLeft /> : <ArrowUpRight />}
-            </span>
-            <span className="row-name">
-              <b>{transaction.description}</b>
-              <small>{transaction.occurredOn} · {transactionFlowLabel(transaction, allAccounts)}</small>
-              <span className="history-running">Balance {formatMoney(runningMinor, account.currency)}</span>
-            </span>
-            <MoneyValue amountMinor={impactMinor} currency={account.currency} displayCurrency={displayCurrency} rates={rates} />
-          </div>
+          <article className="history-entry" key={transaction.id}>
+            <div className="list-row account-history-row">
+              <span className={`icon-disc ${impactMinor >= 0 ? "history-in" : "history-out"}`}>
+                {impactMinor >= 0 ? <ArrowDownLeft /> : <ArrowUpRight />}
+              </span>
+              <span className="row-name">
+                <b>{transaction.description}</b>
+                <small>{transaction.occurredOn} · {transactionFlowLabel(transaction, allAccounts)}</small>
+                <span className="history-running">Balance {formatMoney(runningMinor, currentAccount.currency)}</span>
+              </span>
+              <MoneyValue amountMinor={impactMinor} currency={currentAccount.currency} displayCurrency={displayCurrency} rates={rates} />
+              {!transaction.reversesTransactionId && !transaction.reversedByTransactionId && (
+                <button
+                  className="reverse-button"
+                  aria-label={`Reverse ${transaction.description}`}
+                  disabled={reverseTransaction.isPending}
+                  onClick={() => {
+                    if (window.confirm(`Reverse “${transaction.description}”? Opposite entries will restore the previous balance.`)) {
+                      reverseTransaction.mutate(transaction.id);
+                    }
+                  }}
+                >
+                  <RotateCcw />
+                </button>
+              )}
+              {transaction.reversedByTransactionId && <span className="reversed-badge">Reversed</span>}
+            </div>
+            <details className="history-reference">
+              <summary>Reference and linked IDs</summary>
+              <dl>
+                <div><dt>Account ID</dt><dd>{currentAccount.id}</dd></div>
+                <div><dt>Transaction ID</dt><dd>{transaction.id}</dd></div>
+                <div><dt>External reference</dt><dd>{transaction.externalId || "None"}</dd></div>
+                <div><dt>Linked transaction</dt><dd>{transaction.reversedByTransactionId || transaction.reversesTransactionId || "None"}</dd></div>
+              </dl>
+            </details>
+          </article>
         ))}
         {!transactions.isLoading && !entries.length && <p className="empty">No transactions affect this account yet.</p>}
       </div>

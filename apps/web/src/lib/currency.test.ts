@@ -107,6 +107,7 @@ describe("currency display conversion", () => {
       description: "Currency exchange",
       kind: "exchange",
       status: "posted",
+      externalId: null,
       dueOn: null,
       loanInterestBps: null,
       loanFeeMinor: null,
