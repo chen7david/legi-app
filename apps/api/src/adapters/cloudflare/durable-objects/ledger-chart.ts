@@ -13,9 +13,9 @@ export function seedStarterChart(storage: DurableObjectStorage): void {
   storage.transactionSync(() => {
     for (const [groupName, type, names] of groups) {
       const parentId = crypto.randomUUID();
-      insertSystemAccount(storage, parentId, null, groupName, type, "CAD", now);
+      insertSystemAccount(storage, parentId, null, groupName, type, "USD", now);
       for (const name of names) {
-        insertSystemAccount(storage, crypto.randomUUID(), parentId, name, type, "CAD", now);
+        insertSystemAccount(storage, crypto.randomUUID(), parentId, name, type, "USD", now);
       }
     }
   });

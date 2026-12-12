@@ -37,7 +37,10 @@ export const accountCreateSchema = z.object({
 });
 
 export const accountUpdateSchema = z.object({
-  name: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1).max(100).optional(),
+  currency: z.string().length(3).optional(),
+}).refine((value) => value.name !== undefined || value.currency !== undefined, {
+  message: "Provide an account name or currency",
 });
 
 export const personCreateSchema = z.object({
