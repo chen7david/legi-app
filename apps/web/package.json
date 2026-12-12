@@ -13,7 +13,6 @@
     "@legi/shared": "workspace:*",
     "@tanstack/react-query": "^5.90.12",
     "better-auth": "^1.7.30",
-    "dexie": "^4.2.1",
     "lucide-react": "^0.555.0",
     "react": "^19.2.1",
     "react-dom": "^19.2.1"
