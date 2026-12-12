@@ -182,50 +182,7 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
-  apps/web:
-    dependencies:
-      '@legi/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
-      '@tanstack/react-query':
-        specifier: ^5.90.12
-        version: 5.108.7(@types/react@19.3.3)(react@19.3.1)
-      better-auth:
-        specifier: ^1.7.30
-        version: 1.7.30(drizzle-kit@0.31.11)(drizzle-orm@0.44.7(@cloudflare/workers-types@4.20260702.1)(kysely@0.29.9))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@24.19.4)(vite@7.3.8(@types/node@24.19.4)(lightningcss@1.33.0)(tsx@4.23.15)))
-      dexie:
-        specifier: ^4.2.1
-        version: 4.4.7
-      lucide-react:
-        specifier: ^0.555.0
-        version: 0.555.0(react@19.3.1)
-      react:
-        specifier: ^19.2.1
-        version: 19.3.1
-      react-dom:
-        specifier: ^19.2.1
-        version: 19.3.1(react@19.3.1)
-    devDependencies:
-      '@types/react':
-        specifier: ^19.2.7
-        version: 19.3.3
-      '@types/react-dom':
-        specifier: ^19.2.3
-        version: 19.3.0(@types/react@19.3.3)
-      '@vitejs/plugin-react':
-        specifier: ^5.1.1
-        version: 5.2.0(supports-color@10.2.2)(vite@7.3.8(@types/node@24.19.4)(lightningcss@1.33.0)(tsx@4.23.15))
-      typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
-      vite:
-        specifier: ^7.2.6
-        version: 7.3.8(@types/node@24.19.4)(lightningcss@1.33.0)(tsx@4.23.15)
-      vitest:
-        specifier: ^4.0.15
-        version: 4.1.12(@types/node@24.19.4)(vite@7.3.8(@types/node@24.19.4)(lightningcss@1.33.0)(tsx@4.23.15))
-
-  apps/worker:
+  apps/api:
     dependencies:
       '@better-auth/drizzle-adapter':
         specifier: ^1.7.30
@@ -271,11 +228,54 @@ importers:
         specifier: ^4.53.0
         version: 4.172.1(@types/node@24.19.4)(vitest@4.1.12(@types/node@24.19.4)(vite@7.3.8(@types/node@24.19.4)(lightningcss@1.33.0)(tsx@4.23.15)))
 
+  apps/web:
+    dependencies:
+      '@legi/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@tanstack/react-query':
+        specifier: ^5.90.12
+        version: 5.108.7(@types/react@19.3.3)(react@19.3.1)
+      better-auth:
+        specifier: ^1.7.30
+        version: 1.7.30(drizzle-kit@0.31.11)(drizzle-orm@0.44.7(@cloudflare/workers-types@4.20260702.1)(kysely@0.29.9))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@types/node@24.19.4)(vite@7.3.8(@types/node@24.19.4)(lightningcss@1.33.0)(tsx@4.23.15)))
+      dexie:
+        specifier: ^4.2.1
+        version: 4.4.7
+      lucide-react:
+        specifier: ^0.555.0
+        version: 0.555.0(react@19.3.1)
+      react:
+        specifier: ^19.2.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.2.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.2.7
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.2.3
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: ^5.1.1
+        version: 5.2.0(supports-color@10.2.2)(vite@7.3.8(@types/node@24.19.4)(lightningcss@1.33.0)(tsx@4.23.15))
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vite:
+        specifier: ^7.2.6
+        version: 7.3.8(@types/node@24.19.4)(lightningcss@1.33.0)(tsx@4.23.15)
+      vitest:
+        specifier: ^4.0.15
+        version: 4.1.12(@types/node@24.19.4)(vite@7.3.8(@types/node@24.19.4)(lightningcss@1.33.0)(tsx@4.23.15))
+
   packages/db:
     dependencies:
       drizzle-orm:
         specifier: ^0.44.7
-        version: 0.44.7(@cloudflare/workers-types@5.20261207.1)
+        version: 0.44.7(@cloudflare/workers-types@5.20261207.1)(kysely@0.29.9)
     devDependencies:
       drizzle-kit:
         specifier: ^0.31.8
@@ -3241,9 +3241,10 @@ snapshots:
       '@cloudflare/workers-types': 4.20260702.1
       kysely: 0.29.9
 
-  drizzle-orm@0.44.7(@cloudflare/workers-types@5.20261207.1):
+  drizzle-orm@0.44.7(@cloudflare/workers-types@5.20261207.1)(kysely@0.29.9):
     optionalDependencies:
       '@cloudflare/workers-types': 5.20261207.1
+      kysely: 0.29.9
 
   dunder-proto@1.0.1:
     dependencies:

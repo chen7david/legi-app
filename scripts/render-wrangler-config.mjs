@@ -2,8 +2,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
-const templatePath = `${repoRoot}/apps/worker/wrangler.deploy.jsonc`;
-const outputPath = `${repoRoot}/apps/worker/wrangler.generated.jsonc`;
+const templatePath = `${repoRoot}/apps/api/wrangler.deploy.jsonc`;
+const outputPath = `${repoRoot}/apps/api/wrangler.generated.jsonc`;
 const appUrl = process.env.APP_URL;
 if (!appUrl) {
   throw new Error("Missing deployment values: APP_URL");

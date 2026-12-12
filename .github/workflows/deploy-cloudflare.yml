@@ -91,15 +91,15 @@ jobs:
         run: node scripts/render-wrangler-config.mjs
 
       - name: Apply D1 migrations
-        working-directory: apps/worker
+        working-directory: apps/api
         run: pnpm exec wrangler d1 migrations apply "$D1_DATABASE_NAME" --remote --config wrangler.generated.jsonc
 
       - name: Deploy Worker
-        working-directory: apps/worker
+        working-directory: apps/api
         run: pnpm exec wrangler deploy --config wrangler.generated.jsonc
 
       - name: Synchronize Worker secrets
-        working-directory: apps/worker
+        working-directory: apps/api
         run: |
           set -euo pipefail
           for name in BETTER_AUTH_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do
