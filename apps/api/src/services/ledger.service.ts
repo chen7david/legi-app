@@ -1,5 +1,4 @@
 import {
-  LedgerInvariantError,
   minorUnits,
   quickTransactionTemplate,
   validatePostings,
@@ -11,7 +10,6 @@ import type {
   TransactionCreateInput,
 } from "@legi/shared";
 import {
-  LedgerRepositoryError,
   type CreateTransactionRecord,
   type LedgerRepository,
 } from "../ports/ledger.repository";
@@ -239,15 +237,4 @@ function findDefaultAccount(
   return [...accounts.values()].find((account) =>
     account.type === type && account.name === name && account.currency === currency,
   )?.id;
-}
-
-export function rethrowLedgerError(error: unknown): never {
-  if (error instanceof LedgerApplicationError) throw error;
-  if (error instanceof LedgerRepositoryError) {
-    throw new LedgerApplicationError(error.code, error.message, error.status, { cause: error });
-  }
-  if (error instanceof LedgerInvariantError) {
-    throw new LedgerApplicationError(error.code, error.message, 400, { cause: error });
-  }
-  throw error;
 }

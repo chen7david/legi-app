@@ -2,7 +2,6 @@ import type { FxRateSnapshot } from "../lib/currency";
 import {
   convertMinor,
   currencyFlag,
-  formatAmount,
   formatExchangeRate,
   formatMoney,
   rateStatus,

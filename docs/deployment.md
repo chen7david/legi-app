@@ -127,7 +127,7 @@ With both development servers running, verify:
 
 ## Release-readiness gaps
 
-The largest product-design gap is offline behavior. The UI says saving offline is unavailable, `queueMutation` is unused, and the service worker does not provide a reliable offline data experience. A real offline milestone needs a durable outbox, idempotent replay, conflict handling, and user-visible sync state.
+The largest product-design gap is offline behavior. The UI says saving offline is unavailable, and the service worker does not provide a reliable offline data experience. A real offline milestone needs a durable outbox, idempotent replay, conflict handling, and user-visible sync state.
 
 Other high-priority follow-ups:
 

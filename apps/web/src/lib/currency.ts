@@ -46,10 +46,6 @@ export function formatMoney(amountMinor: number, currency: string): string {
   }).format(amountMinor / 10 ** currencyDigits(currency));
 }
 
-export function formatAmount(amountMinor: number, currency: string): string {
-  return `${formatMoney(amountMinor, currency)} ${currency}`;
-}
-
 export function currencySymbol(currency: string): string {
   return new Intl.NumberFormat("en-CA", {
     style: "currency",
