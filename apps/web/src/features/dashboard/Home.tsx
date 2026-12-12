@@ -19,6 +19,7 @@ export function Home({
   onAddAccount,
   onRecordExpense,
   onRecordIncome,
+  onRecordPaymentForAccount,
   onEditAccount,
   onViewActivity,
 }: {
@@ -31,6 +32,7 @@ export function Home({
   onAddAccount: () => void;
   onRecordExpense: () => void;
   onRecordIncome: () => void;
+  onRecordPaymentForAccount: (accountId: string) => void;
   onEditAccount: (account: Dashboard["accounts"][number]) => void;
   onViewActivity: () => void;
 }) {
@@ -87,18 +89,22 @@ export function Home({
       </div>
       <div className="account-list">
         {visibleAccounts.slice(0, 6).map((account) => (
-          <button className="account-row" key={account.id} onClick={() => onEditAccount(account)}>
-            <span className="icon-disc account-icon">{account.name.slice(0, 1)}</span>
-            <span className="row-name"><b>{account.name}</b><small>{account.type === "asset" ? "Asset account" : "Liability account"}</small></span>
-            <MoneyValue
-              amountMinor={account.balanceMinor}
-              currency={account.currency}
-              displayCurrency={displayCurrency}
-              rates={rates}
-              className={`account-balance ${account.balanceMinor < 0 ? "money-negative" : ""}`}
-            />
-            <Pencil className="account-edit-icon" />
-          </button>
+          <div className="account-row" key={account.id}>
+            <button className="account-record-button" onClick={() => onRecordPaymentForAccount(account.id)}>
+              <span className="icon-disc account-icon">{account.name.slice(0, 1)}</span>
+              <span className="row-name"><b>{account.name}</b><small>Record a payment from this account</small></span>
+              <MoneyValue
+                amountMinor={account.balanceMinor}
+                currency={account.currency}
+                displayCurrency={displayCurrency}
+                rates={rates}
+                className={`account-balance ${account.balanceMinor < 0 ? "money-negative" : ""}`}
+              />
+            </button>
+            <button className="account-edit-button" aria-label={`Edit ${account.name}`} onClick={() => onEditAccount(account)}>
+              <Pencil />
+            </button>
+          </div>
         ))}
         {!visibleAccounts.length && (
           <div className="empty account-empty">
