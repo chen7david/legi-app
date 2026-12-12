@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, Pencil, Plus, ShieldCheck, Users, WalletCards } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, Clock3, EllipsisVertical, Pencil, Plus, ShieldCheck, Users, WalletCards } from "lucide-react";
 import type { Dashboard } from "../../app/api";
 import { MoneyValue, RateStatus } from "../../components/money";
 import type { FxRateSnapshot } from "../../lib/currency";
@@ -8,6 +8,7 @@ import {
   peopleTotals,
   transactionDisplayAmount,
 } from "../../lib/currency";
+import { transactionFlowLabel } from "../../lib/transactions";
 
 export function Home({
   userName,
@@ -21,6 +22,7 @@ export function Home({
   onRecordIncome,
   onRecordPaymentForAccount,
   onEditAccount,
+  onViewAccountHistory,
   onViewActivity,
 }: {
   userName: string;
@@ -34,6 +36,7 @@ export function Home({
   onRecordIncome: () => void;
   onRecordPaymentForAccount: (accountId: string) => void;
   onEditAccount: (account: Dashboard["accounts"][number]) => void;
+  onViewAccountHistory: (account: Dashboard["accounts"][number]) => void;
   onViewActivity: () => void;
 }) {
   if (loading) return <section className="screen"><div className="skeleton" /></section>;
@@ -101,9 +104,13 @@ export function Home({
                 className={`account-balance ${account.balanceMinor < 0 ? "money-negative" : ""}`}
               />
             </button>
-            <button className="account-edit-button" aria-label={`Edit ${account.name}`} onClick={() => onEditAccount(account)}>
-              <Pencil />
-            </button>
+            <details className="account-actions">
+              <summary className="account-edit-button" aria-label={`Actions for ${account.name}`}><EllipsisVertical /></summary>
+              <div className="account-actions-menu">
+                <button onClick={() => onViewAccountHistory(account)}><Clock3 /> View history</button>
+                <button onClick={() => onEditAccount(account)}><Pencil /> Edit account</button>
+              </div>
+            </details>
           </div>
         ))}
         {!visibleAccounts.length && (
@@ -121,7 +128,11 @@ export function Home({
           return (
             <div className="list-row" key={transaction.id}>
               <span className="icon-disc activity-icon"><ArrowRight /></span>
-              <span className="row-name"><b>{transaction.description}</b><small>{transaction.occurredOn} · {transaction.kind.replaceAll("_", " ")}</small></span>
+              <span className="row-name">
+                <b>{transaction.description}</b>
+                <small>{transaction.occurredOn} · {transaction.kind.replaceAll("_", " ")}</small>
+                <span className="transaction-route">{transactionFlowLabel(transaction, accounts)}</span>
+              </span>
               {amount && <MoneyValue
                 amountMinor={amount.amountMinor}
                 currency={amount.currency}

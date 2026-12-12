@@ -9,6 +9,7 @@ import {
 import { BrandMark, ThemeToggle } from "../components/brand";
 import { CreateAccountSheet } from "../features/accounts/CreateAccountSheet";
 import { EditAccountSheet } from "../features/accounts/EditAccountSheet";
+import { AccountHistory } from "../features/accounts/AccountHistory";
 import { Activity } from "../features/activity/Activity";
 import { Welcome } from "../features/auth/Welcome";
 import { Categories } from "../features/categories/Categories";
@@ -37,6 +38,7 @@ export function App() {
   const [quickAccountId, setQuickAccountId] = useState("");
   const [accountFormOpen, setAccountFormOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+  const [historyAccount, setHistoryAccount] = useState<Account | null>(null);
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [displayCurrency, setDisplayCurrency] = useState("USD");
 
@@ -125,7 +127,14 @@ export function App() {
           </div>
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
         </header>
-        {tab === "home" && <Home
+        {tab === "home" && historyAccount && <AccountHistory
+          ledgerId={ledger.ledgerId}
+          account={historyAccount}
+          displayCurrency={displayCurrency}
+          fxSnapshot={fxRates.data}
+          onBack={() => setHistoryAccount(null)}
+        />}
+        {tab === "home" && !historyAccount && <Home
           userName={user.name}
           {...(dashboard.data ? { data: dashboard.data } : {})}
           loading={dashboard.isLoading}
@@ -137,6 +146,7 @@ export function App() {
           onRecordIncome={() => openQuickAdd("income")}
           onRecordPaymentForAccount={(accountId) => openQuickAdd("expense", accountId)}
           onEditAccount={setEditingAccount}
+          onViewAccountHistory={setHistoryAccount}
           onViewActivity={() => setTab("activity")}
         />}
         {tab === "activity" && <Activity ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} />}
@@ -161,7 +171,7 @@ export function App() {
       </main>
       <nav className="bottom-nav" aria-label="Primary navigation">
         <div className="nav-brand"><BrandMark compact /><span>Legi</span></div>
-        <button className={tab === "home" ? "active" : ""} onClick={() => setTab("home")}><House /><span>Overview</span></button>
+        <button className={tab === "home" ? "active" : ""} onClick={() => { setTab("home"); setHistoryAccount(null); }}><House /><span>Overview</span></button>
         <button className={tab === "activity" ? "active" : ""} onClick={() => setTab("activity")}><ChartNoAxesColumnIncreasing /><span>Activity</span></button>
         <button className="add-button" aria-label="Add transaction" onClick={() => openQuickAdd("expense")}><Plus /></button>
         <button className={tab === "planning" ? "active" : ""} onClick={() => setTab("planning")}><CalendarClock /><span>Plan</span></button>

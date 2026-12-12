@@ -525,7 +525,7 @@ h1, h2, h3 { letter-spacing: -.035em; }
 .income-shortcut-button svg { width: 15px; }
 .expense-shortcut-button { min-height: 42px; display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line-strong); border-radius: 13px; padding: 0 13px; background: var(--paper); color: var(--ink); font-size: 11px; font-weight: 760; }
 .expense-shortcut-button svg { width: 15px; color: var(--accent); }
-.account-list { overflow: hidden; border: 1px solid var(--line); border-radius: 22px; background: var(--paper); box-shadow: var(--shadow-soft); }
+.account-list { overflow: visible; border: 1px solid var(--line); border-radius: 22px; background: var(--paper); box-shadow: var(--shadow-soft); }
 .account-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 46px; align-items: stretch; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); }
 .account-row:last-child { border-bottom: 0; }
 .account-row:hover { background: color-mix(in srgb, var(--accent-soft) 35%, transparent); }
@@ -533,6 +533,13 @@ h1, h2, h3 { letter-spacing: -.035em; }
 .account-edit-button { width: 36px; height: 36px; min-height: 36px; align-self: center; justify-self: center; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 11px; background: var(--paper-strong); color: var(--muted); }
 .account-edit-button:hover { color: var(--accent); border-color: var(--accent); }
 .account-edit-button svg { width: 15px; }
+.account-actions { position: relative; align-self: center; justify-self: center; }
+.account-actions summary { list-style: none; cursor: pointer; }
+.account-actions summary::-webkit-details-marker { display: none; }
+.account-actions-menu { position: absolute; z-index: 50; top: calc(100% + 6px); right: 0; width: 170px; overflow: hidden; padding: 6px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--paper-strong); box-shadow: var(--shadow); }
+.account-actions-menu button { width: 100%; min-height: 42px; display: flex; align-items: center; gap: 8px; border: 0; border-radius: 9px; padding: 8px 10px; background: transparent; color: var(--ink); font-size: 11px; font-weight: 680; text-align: left; }
+.account-actions-menu button:hover { background: var(--accent-soft); color: var(--accent); }
+.account-actions-menu svg { width: 14px; }
 .account-row .account-balance { align-items: flex-end; }
 .account-row .account-balance > strong { color: var(--ink); font-size: clamp(19px, 3.4vw, 24px); font-weight: 720; letter-spacing: -.045em; }
 .account-row .account-balance > small { color: var(--muted); font-size: 10px; }
@@ -541,6 +548,7 @@ h1, h2, h3 { letter-spacing: -.035em; }
 .account-empty .outline-button { display: inline-flex; align-items: center; gap: 6px; margin-top: 3px; }
 .account-empty .outline-button svg { width: 14px; }
 .activity-amount > strong { font-size: 16px; font-weight: 700; }
+.transaction-route { overflow: hidden; color: var(--accent); font-size: 9px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .section-title { min-height: 72px; display: flex; align-items: end; justify-content: space-between; padding-bottom: 13px; }
 .section-title h2 { font-size: 20px; font-weight: 670; }
 .section-title button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--accent); padding: 8px 0; font-size: 11px; font-weight: 750; }
@@ -976,6 +984,16 @@ h1, h2, h3 { letter-spacing: -.035em; }
 .admin-report-table td { padding: 12px 11px; border-top: 1px solid var(--line); text-align: right; font-weight: 720; }
 .admin-report-table td:first-child { font-weight: 620; }
 .admin-footer { padding: 18px 3px 0; color: var(--faint); font-size: 9px; text-align: right; }
+.back-button { min-height: 38px; display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 0; border: 0; padding: 0; background: transparent; color: var(--muted); font-size: 10px; font-weight: 720; }
+.back-button svg { width: 14px; }
+.account-history-heading { align-items: center; }
+.history-total { align-items: flex-end; }
+.history-total > strong { font-size: clamp(22px, 4vw, 30px); }
+.history-note { margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--muted); font-size: 10px; line-height: 1.5; }
+.account-history-row { min-height: 82px; }
+.history-in { background: var(--accent-soft); color: var(--accent); }
+.history-out { background: color-mix(in srgb, var(--danger) 10%, var(--paper)); color: var(--danger); }
+.history-running { color: var(--faint); font-size: 9px; font-weight: 650; }
 
 @media (min-width: 1024px) {
   .auth-panel { position: sticky; top: 30px; }
