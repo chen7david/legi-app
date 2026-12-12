@@ -1,12 +1,10 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   CalendarClock,
   ChartNoAxesColumnIncreasing,
   CircleUserRound,
   House,
   Plus,
-  Shapes,
-  Users,
 } from "lucide-react";
 import { BrandMark, ThemeToggle } from "../components/brand";
 import { CreateAccountSheet } from "../features/accounts/CreateAccountSheet";
@@ -26,7 +24,11 @@ import { useFxRates } from "../hooks/use-fx-rates";
 import { initialTheme, type Theme } from "../lib/theme";
 import type { Account } from "./api";
 
-type Tab = "home" | "activity" | "people" | "planning" | "categories" | "more";
+type Tab = "home" | "activity" | "people" | "planning" | "categories" | "more" | "admin";
+
+const AdminDashboard = lazy(() =>
+  import("../features/admin/AdminDashboard").then((module) => ({ default: module.AdminDashboard })),
+);
 
 export function App() {
   const [tab, setTab] = useState<Tab>("home");
@@ -107,6 +109,11 @@ export function App() {
       }}
     />;
   }
+  if (tab === "admin" && meQuery.data?.isAdmin) {
+    return <Suspense fallback={<main className="admin-shell"><div className="skeleton admin-loading" /></main>}>
+      <AdminDashboard theme={theme} onToggleTheme={toggleTheme} onExit={() => setTab("more")} />
+    </Suspense>;
+  }
 
   return (
     <div className="app-shell">
@@ -144,6 +151,10 @@ export function App() {
           fxSnapshot={fxRates.data}
           onAddAccount={() => setAccountFormOpen(true)}
           onOpenPlanning={() => setTab("planning")}
+          onOpenPeople={() => setTab("people")}
+          onOpenCategories={() => setTab("categories")}
+          isAdmin={meQuery.data?.isAdmin ?? false}
+          onOpenAdmin={() => setTab("admin")}
           onSignOut={() => signOut.mutate()}
           error={signOut.error instanceof Error ? signOut.error.message : ""}
         />}
@@ -153,10 +164,8 @@ export function App() {
         <button className={tab === "home" ? "active" : ""} onClick={() => setTab("home")}><House /><span>Overview</span></button>
         <button className={tab === "activity" ? "active" : ""} onClick={() => setTab("activity")}><ChartNoAxesColumnIncreasing /><span>Activity</span></button>
         <button className="add-button" aria-label="Add transaction" onClick={() => openQuickAdd("expense")}><Plus /></button>
-        <button className={tab === "people" ? "active" : ""} onClick={() => setTab("people")}><Users /><span>People</span></button>
         <button className={tab === "planning" ? "active" : ""} onClick={() => setTab("planning")}><CalendarClock /><span>Plan</span></button>
-        <button className={tab === "categories" ? "active" : ""} onClick={() => setTab("categories")}><Shapes /><span>Categories</span></button>
-        <button className={tab === "more" ? "active" : ""} onClick={() => setTab("more")}><CircleUserRound /><span>Settings</span></button>
+        <button className={["more", "people", "categories"].includes(tab) ? "active" : ""} onClick={() => setTab("more")}><CircleUserRound /><span>Settings</span></button>
       </nav>
       {quickOpen && <QuickAdd ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} initialKind={quickKind} initialAccountId={quickAccountId} onClose={() => setQuickOpen(false)} />}
       {accountFormOpen && <CreateAccountSheet ledgerId={ledger.ledgerId} onClose={() => setAccountFormOpen(false)} />}

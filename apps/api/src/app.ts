@@ -15,6 +15,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { loadFxRates } from "./adapters/exchange-rates/fx-rate.service";
 
 const app = new Hono<WorkerContext>();
+const ADMIN_EMAIL = "chen7david@gmail.com";
 
 app.get("/api/health", (context) => context.json({ status: "ok", service: "legi" }));
 
@@ -46,7 +47,18 @@ app.get("/api/me", requireSession, async (context) => {
   return context.json({
     user,
     ledgers,
+    isAdmin: user.email.toLowerCase() === ADMIN_EMAIL,
   });
+});
+
+app.get("/api/admin/dashboard", requireSession, async (context) => {
+  const user = context.get("user");
+  if (user.email.toLowerCase() !== ADMIN_EMAIL) {
+    return context.json({ error: { code: "FORBIDDEN", message: "Admin access is required" } }, 403);
+  }
+  const requested = context.req.query("period") ?? "month";
+  const period = requested === "week" || requested === "month" || requested === "year" ? requested : "month";
+  return context.json(await new D1ControlPlaneRepository(context.env.DB).adminDashboard(period));
 });
 
 app.use("/api/ledgers/:ledgerId/*", requireLedgerMembership);
