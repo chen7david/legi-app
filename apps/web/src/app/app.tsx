@@ -97,7 +97,12 @@ export function App() {
     queryFn: () => api.dashboard(ledger!.ledgerId),
     enabled: Boolean(ledger),
   });
-  const onboarding = user ? localStorage.getItem(`legi-onboarded:${user.id}`) !== "true" : false;
+  const onboardingFlag = user ? localStorage.getItem(`legi-onboarded:${user.id}`) !== "true" : false;
+  const transactionHistory = useQuery({
+    queryKey: ["transactions", ledger?.ledgerId],
+    queryFn: () => api.transactions(ledger!.ledgerId),
+    enabled: Boolean(onboardingFlag && ledger),
+  });
   const toggleTheme = () => setTheme((current) => current === "light" ? "dark" : "light");
 
   async function signOut(): Promise<void> {
@@ -131,7 +136,10 @@ export function App() {
   if (meQuery.error || !ledger) {
     return <main className="auth-screen"><p role="alert">{meQuery.error instanceof Error ? meQuery.error.message : "Your account has no available ledger. Contact support."}</p></main>;
   }
-  if (onboarding) {
+  if (onboardingFlag && transactionHistory.isLoading) {
+    return <main className="auth-screen"><div className="skeleton auth-skeleton" /></main>;
+  }
+  if (onboardingFlag && transactionHistory.data?.length === 0) {
     return <Onboarding ledgerId={ledger.ledgerId} theme={theme} onToggleTheme={toggleTheme} onDone={(openQuickAdd) => {
       localStorage.setItem(`legi-onboarded:${user.id}`, "true");
       if (openQuickAdd) setQuickOpen(true);
