@@ -8,6 +8,7 @@ import {
 } from "@legi/domain";
 import type {
   AccountCreateInput,
+  AccountUpdateInput,
   BudgetCreateInput,
   PersonCreateInput,
   QuickTransactionInput,
@@ -42,6 +43,9 @@ export function createLedgerService(repository: LedgerRepository) {
     listAccounts: () => repository.listAccounts(),
     ensureCurrencyExchangeAccount: (currency: string) => repository.ensureCurrencyExchangeAccount(currency),
     createAccount: (input: AccountCreateInput) => repository.createAccount(input),
+    updateAccount: (id: string, input: AccountUpdateInput) =>
+      repository.updateAccount(id, { name: input.name.trim() }),
+    archiveAccount: (id: string) => repository.archiveAccount(id),
     listPeople: () => repository.listPeople(),
     createPerson: (input: PersonCreateInput) => repository.createPerson({
       ...input,

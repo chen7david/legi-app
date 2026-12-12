@@ -3,6 +3,7 @@ import { zValidator } from "@hono/zod-validator";
 import { z, type ZodIssue } from "zod";
 import {
   accountCreateSchema,
+  accountUpdateSchema,
   budgetCreateSchema,
   personCreateSchema,
   quickTransactionSchema,
@@ -37,6 +38,14 @@ export function createLedgerRoutes(controller: LedgerController): Hono {
     context.json(await controller.ensureCurrencyExchangeAccount(context.req.valid("json").currency.toUpperCase())));
   routes.post("/accounts", zValidator("json", accountCreateSchema, validationError), async (context) =>
     context.json(await controller.createAccount(context.req.valid("json")), 201));
+  routes.patch("/accounts/:id", zValidator("json", accountUpdateSchema, validationError), async (context) => {
+    await controller.updateAccount(context.req.param("id"), context.req.valid("json"));
+    return context.json({ ok: true });
+  });
+  routes.delete("/accounts/:id", async (context) => {
+    await controller.archiveAccount(context.req.param("id"));
+    return context.json({ ok: true });
+  });
   routes.get("/people", async (context) => context.json(await controller.listPeople()));
   routes.post("/people", zValidator("json", personCreateSchema, validationError), async (context) =>
     context.json(await controller.createPerson(context.req.valid("json")), 201));

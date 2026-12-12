@@ -1,4 +1,4 @@
-import { ArrowRight, ShieldCheck, Users, WalletCards } from "lucide-react";
+import { ArrowRight, Pencil, Plus, ShieldCheck, Users, WalletCards } from "lucide-react";
 import type { Dashboard } from "../../app/api";
 import { MoneyValue, RateStatus } from "../../components/money";
 import type { FxRateSnapshot } from "../../lib/currency";
@@ -16,7 +16,8 @@ export function Home({
   error,
   displayCurrency,
   fxSnapshot,
-  onViewAccounts,
+  onAddAccount,
+  onEditAccount,
   onViewActivity,
 }: {
   userName: string;
@@ -25,7 +26,8 @@ export function Home({
   error: string;
   displayCurrency: string;
   fxSnapshot?: FxRateSnapshot | undefined;
-  onViewAccounts: () => void;
+  onAddAccount: () => void;
+  onEditAccount: (account: Dashboard["accounts"][number]) => void;
   onViewActivity: () => void;
 }) {
   if (loading) return <section className="screen"><div className="skeleton" /></section>;
@@ -71,10 +73,13 @@ export function Home({
           <div><p>You owe</p><strong>{youOwe.amountMinor === null ? "—" : `${formatMoney(youOwe.amountMinor, displayCurrency)} ${displayCurrency}`}</strong></div>
         </article>
       </div>
-      <SectionTitle title="Accounts" action="Add account" onClick={onViewAccounts} />
-      <div className="list-card">
+      <div className="accounts-heading">
+        <div><p className="eyebrow">Accounts</p><h2>Where your money lives</h2></div>
+        <button className="add-account-button" onClick={onAddAccount}><Plus /> Add account</button>
+      </div>
+      <div className="account-list">
         {visibleAccounts.slice(0, 6).map((account) => (
-          <div className="list-row" key={account.id}>
+          <button className="account-row" key={account.id} onClick={() => onEditAccount(account)}>
             <span className="icon-disc account-icon">{account.name.slice(0, 1)}</span>
             <span className="row-name"><b>{account.name}</b><small>{account.type === "asset" ? "Asset account" : "Liability account"}</small></span>
             <MoneyValue
@@ -82,11 +87,18 @@ export function Home({
               currency={account.currency}
               displayCurrency={displayCurrency}
               rates={rates}
-              className={account.balanceMinor < 0 ? "money-negative" : ""}
+              className={`account-balance ${account.balanceMinor < 0 ? "money-negative" : ""}`}
             />
-          </div>
+            <Pencil className="account-edit-icon" />
+          </button>
         ))}
-        {!visibleAccounts.length && <p className="empty">Add an account to get started.</p>}
+        {!visibleAccounts.length && (
+          <div className="empty account-empty">
+            <WalletCards />
+            <p>Add the accounts you actually use. You can create as many as you need.</p>
+            <button className="outline-button" onClick={onAddAccount}><Plus /> Add your first account</button>
+          </div>
+        )}
       </div>
       <SectionTitle title="Recent activity" action="See all" onClick={onViewActivity} />
       <div className="list-card">
@@ -101,6 +113,7 @@ export function Home({
                 currency={amount.currency}
                 displayCurrency={displayCurrency}
                 rates={rates}
+                className="activity-amount"
               />}
             </div>
           );

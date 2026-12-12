@@ -4,8 +4,10 @@ import type { Budget, LedgerAccount, LedgerRepository, RecurringPayment } from "
 
 function makeRepository(): LedgerRepository & {
   created: Array<{ kind: string; postings: Array<{ accountId: string; amountMinor: number }> }>;
+  accountActions: string[];
 } {
   const created: Array<{ kind: string; postings: Array<{ accountId: string; amountMinor: number }> }> = [];
+  const accountActions: string[] = [];
   const accounts: LedgerAccount[] = [
     { id: "bank", name: "Chequing", type: "asset", currency: "CAD", archivedAt: null, parentId: null, personId: null, isSystem: false, balanceMinor: 0 },
     { id: "usd-bank", name: "US Savings", type: "asset", currency: "USD", archivedAt: null, parentId: null, personId: null, isSystem: false, balanceMinor: 0 },
@@ -17,9 +19,12 @@ function makeRepository(): LedgerRepository & {
   ];
   return {
     created,
+    accountActions,
     async listAccounts() { return accounts; },
     async ensureCurrencyExchangeAccount(currency) { return { id: `${currency.toLowerCase()}-exchange` }; },
     async createAccount() { return { id: "account" }; },
+    async updateAccount(id, input) { accountActions.push(`rename:${id}:${input.name}`); },
+    async archiveAccount(id) { accountActions.push(`archive:${id}`); },
     async listPeople() { return []; },
     async createPerson() { return { id: "person", receivableAccountId: "receivable", payableAccountId: "payable" }; },
     async createTransaction(input) {
@@ -155,5 +160,18 @@ describe("LedgerService quick transactions", () => {
     expect(planning.upcomingPayments.map(({ dueOn }) => dueOn)).toEqual(["2027-01-31", "2027-02-28"]);
     expect(planning.forecastByCurrency).toEqual({ CAD: 400_000 });
     expect(planning.budgets[0]?.remainingMinor).toBe(37_500);
+  });
+
+  it("normalizes account names and delegates safe account removal", async () => {
+    const repository = makeRepository();
+    const service = createLedgerService(repository);
+
+    await service.updateAccount("bank", { name: "  Main chequing  " });
+    await service.archiveAccount("bank");
+
+    expect(repository.accountActions).toEqual([
+      "rename:bank:Main chequing",
+      "archive:bank",
+    ]);
   });
 });
