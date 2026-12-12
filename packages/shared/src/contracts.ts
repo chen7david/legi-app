@@ -44,6 +44,36 @@ export const personCreateSchema = z.object({
   currency: z.string().length(3).optional(),
 });
 
+const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isValidDate);
+
+export const recurringCadenceSchema = z.enum(["weekly", "biweekly", "monthly", "yearly"]);
+
+export const recurringPaymentCreateSchema = z.object({
+  description: z.string().trim().min(1).max(150),
+  amountMinor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  currency: z.string().length(3),
+  cadence: recurringCadenceSchema,
+  nextDueOn: isoDateSchema,
+  endOn: isoDateSchema.optional(),
+  categoryAccountId: z.string().min(1),
+  fundingAccountId: z.string().min(1),
+  autoPost: z.boolean().default(false),
+}).refine((value) => !value.endOn || value.endOn >= value.nextDueOn, {
+  message: "The end date must be on or after the next due date",
+  path: ["endOn"],
+});
+
+export const budgetCreateSchema = z.object({
+  categoryAccountId: z.string().min(1),
+  amountMinor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  currency: z.string().length(3),
+  startsOn: isoDateSchema,
+  endsOn: isoDateSchema.optional(),
+}).refine((value) => !value.endsOn || value.endsOn >= value.startsOn, {
+  message: "The end date must be on or after the start date",
+  path: ["endsOn"],
+});
+
 export const transactionCreateSchema = z.object({
   occurredOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isValidDate),
   description: z.string().trim().min(1).max(500),
@@ -65,6 +95,9 @@ export type QuickTransactionInput = z.infer<typeof quickTransactionSchema>;
 export type AccountCreateInput = z.infer<typeof accountCreateSchema>;
 export type PersonCreateInput = z.infer<typeof personCreateSchema>;
 export type TransactionCreateInput = z.infer<typeof transactionCreateSchema>;
+export type RecurringCadence = z.infer<typeof recurringCadenceSchema>;
+export type RecurringPaymentCreateInput = z.infer<typeof recurringPaymentCreateSchema>;
+export type BudgetCreateInput = z.infer<typeof budgetCreateSchema>;
 
 function isValidDate(value: string): boolean {
   const [year, month, day] = value.split("-").map(Number);

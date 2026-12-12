@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { queryKeys } from "../app/query-keys";
 
-export type LedgerQueryScope = "dashboard" | "accounts" | "people" | "transactions";
+export type LedgerQueryScope = "dashboard" | "accounts" | "people" | "transactions" | "planning";
 
 export async function invalidateLedgerScopes(
   queryClient: QueryClient,

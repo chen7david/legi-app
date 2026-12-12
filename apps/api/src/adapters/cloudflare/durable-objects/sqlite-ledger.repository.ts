@@ -1,24 +1,33 @@
 import { minorUnits, validatePostings } from "@legi/domain";
-import type { AccountCreateInput, PersonCreateInput } from "@legi/shared";
+import type {
+  AccountCreateInput,
+  BudgetCreateInput,
+  PersonCreateInput,
+  RecurringPaymentCreateInput,
+} from "@legi/shared";
 import {
   LedgerRepositoryError,
+  type Budget,
   type CreateTransactionRecord,
   type Dashboard,
   type LedgerAccount,
   type LedgerPerson,
   type LedgerRepository,
   type LedgerTransaction,
+  type RecurringPayment,
 } from "../../../ports/ledger.repository";
 import { initializeLedgerSchema } from "./ledger-schema";
 import { nullableString, parsePostings } from "./ledger-mapper";
-
+import { SqlitePlanningStore } from "./sqlite-planning.store";
 export class SqliteLedgerRepository implements LedgerRepository {
   private readonly storage: DurableObjectStorage;
+  private readonly planning: SqlitePlanningStore;
 
   constructor(storage: DurableObjectStorage) {
     this.storage = storage;
     initializeLedgerSchema(storage);
     this.seedStarterChart();
+    this.planning = new SqlitePlanningStore(storage, (input) => this.insertTransactionInCurrent(input));
   }
 
   async listAccounts(): Promise<LedgerAccount[]> {
@@ -212,6 +221,38 @@ export class SqliteLedgerRepository implements LedgerRepository {
       })),
       transactions: transactions.slice(0, 10),
     };
+  }
+
+  listRecurringPayments(): Promise<RecurringPayment[]> {
+    return this.planning.listRecurringPayments();
+  }
+
+  createRecurringPayment(input: RecurringPaymentCreateInput, actorId: string): Promise<{ id: string }> {
+    return this.planning.createRecurringPayment(input, actorId);
+  }
+
+  archiveRecurringPayment(id: string): Promise<void> {
+    return this.planning.archiveRecurringPayment(id);
+  }
+
+  postRecurringPayment(id: string, actorId: string): Promise<{ id: string }> {
+    return this.planning.postRecurringPayment(id, actorId);
+  }
+
+  processDueRecurringPayments(asOf: string, actorId: string): Promise<{ postedCount: number }> {
+    return this.planning.processDueRecurringPayments(asOf, actorId);
+  }
+
+  listBudgets(asOf: string): Promise<Budget[]> {
+    return this.planning.listBudgets(asOf);
+  }
+
+  createBudget(input: BudgetCreateInput, actorId: string): Promise<{ id: string }> {
+    return this.planning.createBudget(input, actorId);
+  }
+
+  archiveBudget(id: string): Promise<void> {
+    return this.planning.archiveBudget(id);
   }
 
   private seedStarterChart(): void {

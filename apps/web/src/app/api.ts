@@ -1,4 +1,11 @@
-import type { QuickTransactionInput, AccountCreateInput, PersonCreateInput } from "@legi/shared";
+import type {
+  AccountCreateInput,
+  BudgetCreateInput,
+  PersonCreateInput,
+  QuickTransactionInput,
+  RecurringCadence,
+  RecurringPaymentCreateInput,
+} from "@legi/shared";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -71,6 +78,53 @@ export type Me = {
   }>;
 };
 
+export type RecurringPayment = {
+  id: string;
+  description: string;
+  amountMinor: number;
+  currency: string;
+  cadence: RecurringCadence;
+  nextDueOn: string;
+  endOn: string | null;
+  categoryAccountId: string;
+  categoryName: string;
+  fundingAccountId: string;
+  fundingName: string;
+  autoPost: boolean;
+};
+
+export type Budget = {
+  id: string;
+  categoryAccountId: string;
+  categoryName: string;
+  amountMinor: number;
+  currency: string;
+  startsOn: string;
+  endsOn: string | null;
+  periodStart: string;
+  periodEnd: string;
+  spentMinor: number;
+  remainingMinor: number;
+};
+
+export type PlanningSnapshot = {
+  asOf: string;
+  horizonEnd: string;
+  recurringPayments: RecurringPayment[];
+  upcomingPayments: Array<{
+    dueOn: string;
+    description: string;
+    amountMinor: number;
+    currency: string;
+    categoryAccountId: string;
+    categoryName: string;
+    recurrenceId: string;
+    autoPost: boolean;
+  }>;
+  budgets: Budget[];
+  forecastByCurrency: Record<string, number>;
+};
+
 export const api = {
   me: () => request<Me>("/api/me"),
   authProviders: () => request<{ google: boolean }>("/api/auth/providers"),
@@ -91,4 +145,29 @@ export const api = {
     body: JSON.stringify(input),
   }),
   transactions: (ledgerId: string) => request<Transaction[]>(`/api/ledgers/${ledgerId}/transactions`),
+  planning: (ledgerId: string, asOf: string) =>
+    request<PlanningSnapshot>(`/api/ledgers/${ledgerId}/planning?asOf=${encodeURIComponent(asOf)}`),
+  createRecurringPayment: (ledgerId: string, input: RecurringPaymentCreateInput) =>
+    request<{ id: string }>(`/api/ledgers/${ledgerId}/recurring-payments`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  postRecurringPayment: (ledgerId: string, id: string) =>
+    request<{ id: string }>(`/api/ledgers/${ledgerId}/recurring-payments/${encodeURIComponent(id)}/post`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
+  archiveRecurringPayment: (ledgerId: string, id: string) =>
+    request<{ ok: true }>(`/api/ledgers/${ledgerId}/recurring-payments/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+  createBudget: (ledgerId: string, input: BudgetCreateInput) =>
+    request<{ id: string }>(`/api/ledgers/${ledgerId}/budgets`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  archiveBudget: (ledgerId: string, id: string) =>
+    request<{ ok: true }>(`/api/ledgers/${ledgerId}/budgets/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
 };

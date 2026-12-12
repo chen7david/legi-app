@@ -1,12 +1,19 @@
-import type { AccountCreateInput, PersonCreateInput } from "@legi/shared";
+import type {
+  AccountCreateInput,
+  BudgetCreateInput,
+  PersonCreateInput,
+  RecurringPaymentCreateInput,
+} from "@legi/shared";
 import {
   LedgerRepositoryError,
+  type Budget,
   type CreateTransactionRecord,
   type Dashboard,
   type LedgerAccount,
   type LedgerPerson,
   type LedgerRepository,
   type LedgerTransaction,
+  type RecurringPayment,
 } from "../../../ports/ledger.repository";
 
 export class DurableObjectLedgerRepository implements LedgerRepository {
@@ -55,6 +62,38 @@ export class DurableObjectLedgerRepository implements LedgerRepository {
 
   dashboard(): Promise<Dashboard> {
     return this.request("/dashboard");
+  }
+
+  listRecurringPayments(): Promise<RecurringPayment[]> {
+    return this.request("/recurring-payments");
+  }
+
+  createRecurringPayment(input: RecurringPaymentCreateInput, actorId: string): Promise<{ id: string }> {
+    return this.request("/recurring-payments", "POST", { ...input, actorId });
+  }
+
+  archiveRecurringPayment(id: string): Promise<void> {
+    return this.request(`/recurring-payments/${encodeURIComponent(id)}`, "DELETE");
+  }
+
+  postRecurringPayment(id: string, actorId: string): Promise<{ id: string }> {
+    return this.request(`/recurring-payments/${encodeURIComponent(id)}/post`, "POST", { actorId });
+  }
+
+  processDueRecurringPayments(asOf: string, actorId: string): Promise<{ postedCount: number }> {
+    return this.request("/recurring-payments/process-due", "POST", { asOf, actorId });
+  }
+
+  listBudgets(asOf: string): Promise<Budget[]> {
+    return this.request(`/budgets?asOf=${encodeURIComponent(asOf)}`);
+  }
+
+  createBudget(input: BudgetCreateInput, actorId: string): Promise<{ id: string }> {
+    return this.request("/budgets", "POST", { ...input, actorId });
+  }
+
+  archiveBudget(id: string): Promise<void> {
+    return this.request(`/budgets/${encodeURIComponent(id)}`, "DELETE");
   }
 
   private async request<T>(path: string, method = "GET", body?: unknown): Promise<T> {

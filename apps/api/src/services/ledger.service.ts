@@ -1,12 +1,17 @@
 import {
+  addDays,
   minorUnits,
   quickTransactionTemplate,
+  recurringDatesThrough,
+  type RecurringOccurrence,
   validatePostings,
 } from "@legi/domain";
 import type {
   AccountCreateInput,
+  BudgetCreateInput,
   PersonCreateInput,
   QuickTransactionInput,
+  RecurringPaymentCreateInput,
   TransactionCreateInput,
 } from "@legi/shared";
 import {
@@ -43,6 +48,57 @@ export function createLedgerService(repository: LedgerRepository) {
       currency: input.currency ?? "CAD",
     }),
     listTransactions: () => repository.listTransactions(),
+    listRecurringPayments: () => repository.listRecurringPayments(),
+    listBudgets: (asOf: string) => repository.listBudgets(asOf),
+
+    async planning(asOf: string) {
+      const [recurringPayments, budgets] = await Promise.all([
+        repository.listRecurringPayments(),
+        repository.listBudgets(asOf),
+      ]);
+      const horizonEnd = addDays(asOf, 30);
+      const upcomingPayments: RecurringOccurrence[] = recurringPayments.flatMap((rule) =>
+        recurringDatesThrough(rule.nextDueOn, rule.cadence, rule.anchorDay, horizonEnd, rule.endOn)
+          .map((dueOn) => ({
+            dueOn,
+            description: rule.description,
+            amountMinor: rule.amountMinor,
+            currency: rule.currency,
+            categoryAccountId: rule.categoryAccountId,
+            categoryName: rule.categoryName,
+            recurrenceId: rule.id,
+            autoPost: rule.autoPost,
+          })),
+      ).sort((left, right) => left.dueOn.localeCompare(right.dueOn));
+      const forecastByCurrency: Record<string, number> = {};
+      for (const payment of upcomingPayments) {
+        forecastByCurrency[payment.currency] = (forecastByCurrency[payment.currency] ?? 0) + payment.amountMinor;
+      }
+      return {
+        asOf,
+        horizonEnd,
+        recurringPayments,
+        upcomingPayments,
+        budgets,
+        forecastByCurrency,
+      };
+    },
+
+    createRecurringPayment: (input: RecurringPaymentCreateInput, actorId: string) =>
+      repository.createRecurringPayment({
+        ...input,
+        currency: input.currency.toUpperCase(),
+      }, actorId),
+    archiveRecurringPayment: (id: string) => repository.archiveRecurringPayment(id),
+    postRecurringPayment: (id: string, actorId: string) => repository.postRecurringPayment(id, actorId),
+    processDueRecurringPayments: (asOf: string, actorId: string) =>
+      repository.processDueRecurringPayments(asOf, actorId),
+    createBudget: (input: BudgetCreateInput, actorId: string) =>
+      repository.createBudget({
+        ...input,
+        currency: input.currency.toUpperCase(),
+      }, actorId),
+    archiveBudget: (id: string) => repository.archiveBudget(id),
 
     async createQuickTransaction(input: QuickTransactionInput, actorId: string): Promise<{ id: string }> {
       const accounts = await repository.listAccounts();

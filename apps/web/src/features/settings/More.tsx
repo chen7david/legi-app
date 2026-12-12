@@ -7,6 +7,7 @@ export function More({
   onChangeDisplayCurrency,
   fxSnapshot,
   onAddAccount,
+  onOpenPlanning,
   onSignOut,
   error,
 }: {
@@ -14,6 +15,7 @@ export function More({
   onChangeDisplayCurrency: (currency: string) => void;
   fxSnapshot?: FxRateSnapshot | undefined;
   onAddAccount: () => void;
+  onOpenPlanning: () => void;
   onSignOut: () => void;
   error: string;
 }) {
@@ -26,6 +28,7 @@ export function More({
         <RateStatus snapshot={fxSnapshot} />
       </div>
       <div className="list-card settings-card">
+        <button className="list-row simple-row" onClick={onOpenPlanning}><span className="row-name"><b>Recurring payments & budgets</b><small>Plan bills and set monthly limits</small></span></button>
         <button className="list-row simple-row" onClick={onAddAccount}><span className="row-name"><b>Add account</b><small>Bring another account into view</small></span></button>
         <div className="list-row simple-row"><span className="row-name"><b>Reports</b><small>Coming in the next release</small></span></div>
         <button className="list-row simple-row" onClick={onSignOut}><span className="row-name"><b>Sign out</b><small>End this session securely</small></span></button>

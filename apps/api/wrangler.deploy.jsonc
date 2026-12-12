@@ -6,6 +6,9 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
+  "triggers": {
+    "crons": ["0 * * * *"]
+  },
   "routes": [
     { "pattern": "__CUSTOM_DOMAIN__", "custom_domain": true }
   ],
