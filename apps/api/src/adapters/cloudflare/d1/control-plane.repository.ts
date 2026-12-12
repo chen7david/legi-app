@@ -10,6 +10,11 @@ export type UserLedger = {
   timezone: string;
 };
 
+export type LedgerSchedule = {
+  id: string;
+  timezone: string;
+};
+
 export class D1ControlPlaneRepository {
   private readonly database: D1Database;
 
@@ -69,5 +74,15 @@ export class D1ControlPlaneRepository {
     if (!row) return null;
     if (row.role === "owner" || row.role === "editor" || row.role === "viewer") return row.role;
     throw new Error("Membership role in D1 is invalid");
+  }
+
+  async listLedgerSchedules(): Promise<LedgerSchedule[]> {
+    const result = await this.database.prepare(
+      `SELECT ledger.id,ledger.timezone
+       FROM ledgers ledger
+       JOIN tenants tenant ON tenant.id=ledger.tenant_id
+       WHERE ledger.deleted_at IS NULL AND tenant.deleted_at IS NULL`,
+    ).all<LedgerSchedule>();
+    return result.results;
   }
 }

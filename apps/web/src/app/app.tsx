@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  CalendarClock,
   ChartNoAxesColumnIncreasing,
   Ellipsis,
   House,
@@ -15,12 +16,13 @@ import { Home } from "../features/dashboard/Home";
 import { useDashboard, useMe, useTransactions } from "../features/ledger/hooks/use-ledger-data";
 import { Onboarding } from "../features/onboarding/Onboarding";
 import { People } from "../features/people/People";
+import { Planning } from "../features/planning/Planning";
 import { QuickAdd } from "../features/quick-add/QuickAdd";
 import { More } from "../features/settings/More";
 import { useFxRates } from "../hooks/use-fx-rates";
 import { initialTheme, type Theme } from "../lib/theme";
 
-type Tab = "home" | "activity" | "people" | "more";
+type Tab = "home" | "activity" | "people" | "planning" | "more";
 
 export function App() {
   const [tab, setTab] = useState<Tab>("home");
@@ -115,11 +117,13 @@ export function App() {
         />}
         {tab === "activity" && <Activity ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} />}
         {tab === "people" && <People ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} />}
+        {tab === "planning" && <Planning ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} />}
         {tab === "more" && <More
           displayCurrency={displayCurrency}
           onChangeDisplayCurrency={changeDisplayCurrency}
           fxSnapshot={fxRates.data}
           onAddAccount={() => setAccountFormOpen(true)}
+          onOpenPlanning={() => setTab("planning")}
           onSignOut={() => signOut.mutate()}
           error={signOut.error instanceof Error ? signOut.error.message : ""}
         />}
@@ -130,6 +134,7 @@ export function App() {
         <button className={tab === "activity" ? "active" : ""} onClick={() => setTab("activity")}><ChartNoAxesColumnIncreasing /><span>Activity</span></button>
         <button className="add-button" aria-label="Add transaction" onClick={() => setQuickOpen(true)}><Plus /></button>
         <button className={tab === "people" ? "active" : ""} onClick={() => setTab("people")}><Users /><span>People</span></button>
+        <button className={tab === "planning" ? "active" : ""} onClick={() => setTab("planning")}><CalendarClock /><span>Plan</span></button>
         <button className={tab === "more" ? "active" : ""} onClick={() => setTab("more")}><Ellipsis /><span>More</span></button>
       </nav>
       {quickOpen && <QuickAdd ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} onClose={() => setQuickOpen(false)} />}

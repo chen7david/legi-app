@@ -1,5 +1,11 @@
-import type { AccountCreateInput, PersonCreateInput } from "@legi/shared";
-import type { Posting } from "@legi/domain";
+import type {
+  AccountCreateInput,
+  BudgetCreateInput,
+  PersonCreateInput,
+  RecurringCadence,
+  RecurringPaymentCreateInput,
+} from "@legi/shared";
+import type { Posting, RecurringOccurrence } from "@legi/domain";
 
 export type AccountType = AccountCreateInput["type"];
 
@@ -57,6 +63,49 @@ export type Dashboard = {
   transactions: LedgerTransaction[];
 };
 
+export type RecurringPayment = {
+  id: string;
+  description: string;
+  amountMinor: number;
+  currency: string;
+  cadence: RecurringCadence;
+  nextDueOn: string;
+  endOn: string | null;
+  anchorDay: number;
+  categoryAccountId: string;
+  categoryName: string;
+  fundingAccountId: string;
+  fundingName: string;
+  autoPost: boolean;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Budget = {
+  id: string;
+  categoryAccountId: string;
+  categoryName: string;
+  amountMinor: number;
+  currency: string;
+  startsOn: string;
+  endsOn: string | null;
+  periodStart: string;
+  periodEnd: string;
+  spentMinor: number;
+  remainingMinor: number;
+  archivedAt: string | null;
+};
+
+export type PlanningSnapshot = {
+  asOf: string;
+  horizonEnd: string;
+  recurringPayments: RecurringPayment[];
+  upcomingPayments: RecurringOccurrence[];
+  budgets: Budget[];
+  forecastByCurrency: Record<string, number>;
+};
+
 export interface LedgerRepository {
   listAccounts(): Promise<LedgerAccount[]>;
   ensureCurrencyExchangeAccount(currency: string): Promise<{ id: string }>;
@@ -70,6 +119,14 @@ export interface LedgerRepository {
   createTransaction(input: CreateTransactionRecord): Promise<{ id: string }>;
   listTransactions(): Promise<LedgerTransaction[]>;
   dashboard(): Promise<Dashboard>;
+  listRecurringPayments(): Promise<RecurringPayment[]>;
+  createRecurringPayment(input: RecurringPaymentCreateInput, actorId: string): Promise<{ id: string }>;
+  archiveRecurringPayment(id: string): Promise<void>;
+  postRecurringPayment(id: string, actorId: string): Promise<{ id: string }>;
+  processDueRecurringPayments(asOf: string, actorId: string): Promise<{ postedCount: number }>;
+  listBudgets(asOf: string): Promise<Budget[]>;
+  createBudget(input: BudgetCreateInput, actorId: string): Promise<{ id: string }>;
+  archiveBudget(id: string): Promise<void>;
 }
 
 export class LedgerRepositoryError extends Error {

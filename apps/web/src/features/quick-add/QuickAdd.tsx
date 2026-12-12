@@ -27,6 +27,16 @@ function labelForKind(kind: QuickKind): string {
   return kind === "lend" ? "Lend" : `${kind[0]!.toUpperCase()}${kind.slice(1)}`;
 }
 
+function titleForKind(kind: QuickKind): string {
+  switch (kind) {
+    case "expense": return "Record payment";
+    case "income": return "Record income";
+    case "transfer": return "Move money";
+    case "lend": return "Lend money";
+    case "borrow": return "Record borrowing";
+  }
+}
+
 function accountOptions(accounts: readonly Account[], types: readonly string[]): Account[] {
   return accounts.filter((account) =>
     types.includes(account.type)
@@ -181,7 +191,7 @@ export function QuickAdd({
     <div className="sheet-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <section className="quick-sheet" role="dialog" aria-modal="true" aria-labelledby="quick-title">
         <header>
-          <div><p className="eyebrow">New entry</p><h2 id="quick-title">Record transaction</h2></div>
+          <div><p className="eyebrow">New entry</p><h2 id="quick-title">{titleForKind(kind)}</h2></div>
           <button className="icon-button" aria-label="Close" onClick={onClose}><X /></button>
         </header>
         <div className="segments" aria-label="Transaction type">
