@@ -40,6 +40,15 @@ export function initializeLedgerSchema(storage: DurableObjectStorage): void {
     starts_on TEXT NOT NULL,ends_on TEXT,archived_at TEXT,created_by TEXT NOT NULL,
     version INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,updated_at TEXT NOT NULL
   )`);
+  const transactionColumns = new Set(
+    storage.sql.exec("PRAGMA table_info(transactions)").toArray().map((column) => String(column.name)),
+  );
+  if (!transactionColumns.has("loan_interest_bps")) {
+    storage.sql.exec("ALTER TABLE transactions ADD COLUMN loan_interest_bps INTEGER");
+  }
+  if (!transactionColumns.has("loan_fee_minor")) {
+    storage.sql.exec("ALTER TABLE transactions ADD COLUMN loan_fee_minor INTEGER");
+  }
   storage.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS account_name_currency_idx ON accounts(parent_id,name,currency)");
   storage.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS transaction_external_id_idx ON transactions(source,external_id) WHERE external_id IS NOT NULL");
   storage.sql.exec("CREATE INDEX IF NOT EXISTS postings_account_idx ON postings(account_id)");
@@ -49,4 +58,5 @@ export function initializeLedgerSchema(storage: DurableObjectStorage): void {
   storage.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS budget_category_start_idx ON budgets(category_account_id,starts_on) WHERE archived_at IS NULL");
   storage.sql.exec("INSERT OR IGNORE INTO schema_migrations (version,applied_at) VALUES (1,?)", new Date().toISOString());
   storage.sql.exec("INSERT OR IGNORE INTO schema_migrations (version,applied_at) VALUES (2,?)", new Date().toISOString());
+  storage.sql.exec("INSERT OR IGNORE INTO schema_migrations (version,applied_at) VALUES (3,?)", new Date().toISOString());
 }

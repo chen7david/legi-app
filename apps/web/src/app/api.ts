@@ -63,6 +63,11 @@ export type Transaction = {
   status: string;
   source?: string;
   createdAt?: string;
+  dueOn: string | null;
+  loanInterestBps: number | null;
+  loanFeeMinor: number | null;
+  reversesTransactionId: string | null;
+  reversedByTransactionId: string | null;
   postings: TransactionPosting[];
 };
 
@@ -155,6 +160,11 @@ export const api = {
     body: JSON.stringify(input),
   }),
   transactions: (ledgerId: string) => request<Transaction[]>(`/api/ledgers/${ledgerId}/transactions`),
+  reverseTransaction: (ledgerId: string, id: string) =>
+    request<{ id: string }>(`/api/ledgers/${ledgerId}/transactions/${encodeURIComponent(id)}/reverse`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
   planning: (ledgerId: string, asOf: string) =>
     request<PlanningSnapshot>(`/api/ledgers/${ledgerId}/planning?asOf=${encodeURIComponent(asOf)}`),
   createRecurringPayment: (ledgerId: string, input: RecurringPaymentCreateInput) =>

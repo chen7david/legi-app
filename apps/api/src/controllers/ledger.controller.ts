@@ -37,5 +37,6 @@ export function createLedgerController(service: LedgerService, actorId: string) 
       service.createQuickTransaction(input, actorId),
     createTransaction: (input: TransactionCreateInput) =>
       service.createTransaction(input, actorId),
+    reverseTransaction: (id: string) => service.reverseTransaction(id, actorId),
   };
 }

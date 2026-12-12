@@ -368,6 +368,31 @@ h1, h2, h3 { letter-spacing: -.035em; }
 .currency-amount-hero .currency-amount-control b { font-size: 25px; }
 .currency-amount-hero .currency-amount-control input { min-height: 74px; font-size: 42px; font-weight: 650; letter-spacing: -.05em; }
 .currency-amount-hero .currency-amount-code { min-height: 42px; align-self: center; font-size: 11px; }
+.currency-picker { position: relative; display: flex; flex-direction: column; gap: 8px; margin-bottom: 15px; }
+.currency-picker-label { color: var(--muted); font-size: 12px; font-weight: 720; }
+.currency-picker-trigger { width: 100%; min-height: 50px; display: grid; grid-template-columns: 28px minmax(0, 1fr) 18px; align-items: center; gap: 9px; border: 1px solid var(--line); border-radius: 13px; padding: 8px 13px; background: color-mix(in srgb, var(--paper-strong) 82%, var(--bg)); color: var(--ink); text-align: left; }
+.currency-picker-trigger > span:nth-child(2) { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.currency-picker-trigger b { font-size: 14px; }
+.currency-picker-trigger small { overflow: hidden; color: var(--muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.currency-picker-trigger > svg { width: 16px; color: var(--muted); }
+.currency-picker-flag { font-size: 19px; line-height: 1; }
+.currency-picker-menu { position: absolute; z-index: 80; top: calc(100% + 6px); left: 0; right: 0; min-width: 260px; overflow: hidden; padding: 8px; border: 1px solid var(--line-strong); border-radius: 16px; background: var(--paper-strong); box-shadow: var(--shadow); }
+.currency-picker-search { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 7px; padding: 0 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--paper); }
+.currency-picker-search svg { width: 15px; color: var(--muted); }
+.currency-picker-search input { width: 100%; min-height: 42px; border: 0; background: transparent; color: var(--ink); font-size: 13px; outline: none; }
+.currency-picker-hint, .currency-picker-empty { margin: 8px 4px 5px; color: var(--muted); font-size: 9px; font-weight: 650; }
+.currency-picker-list { max-height: 280px; overflow-y: auto; margin-top: 5px; }
+.currency-picker-list button { width: 100%; min-height: 48px; display: grid; grid-template-columns: 27px minmax(0, 1fr) 18px; align-items: center; gap: 9px; border: 0; border-radius: 10px; padding: 7px 9px; background: transparent; color: var(--ink); text-align: left; }
+.currency-picker-list button:hover, .currency-picker-list button.selected { background: var(--accent-soft); }
+.currency-picker-list button > span:nth-child(2) { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.currency-picker-list b { font-size: 12px; }
+.currency-picker-list small { overflow: hidden; color: var(--muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.currency-picker-list button > svg { width: 14px; color: var(--accent); }
+.currency-picker-compact { margin: 0; gap: 6px; }
+.currency-picker-compact .currency-picker-trigger { min-height: 43px; border-radius: 11px; padding: 5px 9px; grid-template-columns: 24px minmax(0, 1fr) 15px; }
+.currency-picker-compact .currency-picker-trigger b { font-size: 12px; }
+.currency-picker-compact .currency-picker-flag { font-size: 16px; }
+.currency-picker-compact .currency-picker-menu { min-width: 250px; }
 .text-field input, .select-field {
   width: 100%;
   min-height: 50px;
@@ -594,6 +619,20 @@ h1, h2, h3 { letter-spacing: -.035em; }
 .transaction-explainer > svg { width: 18px; flex: 0 0 auto; color: var(--accent); }
 .transaction-explainer b { display: block; margin-bottom: 4px; font-size: 11px; }
 .transaction-explainer p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.45; }
+.selected-account-balance { width: fit-content; display: inline-flex; align-items: center; gap: 6px; margin: -8px 0 14px; border-radius: 999px; padding: 5px 9px; background: color-mix(in srgb, var(--bg-deep) 64%, var(--paper)); color: var(--muted); font-size: 9px; }
+.selected-account-balance strong { color: var(--ink); font-size: 10px; }
+.selected-account-balance.compact { margin: 6px 0 0; padding: 4px 7px; }
+.loan-terms { margin: 4px 0 18px; padding: 16px; border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--line)); border-radius: 18px; background: color-mix(in srgb, var(--accent-soft) 34%, var(--paper)); }
+.loan-terms-heading { margin-bottom: 14px; }
+.loan-terms-heading .eyebrow { margin-bottom: 5px; }
+.loan-terms-heading h3 { margin: 0; font-size: 18px; }
+.loan-terms .text-field:last-of-type { margin-bottom: 7px; }
+.activity-row { grid-template-columns: 42px minmax(0, 1fr) auto auto; }
+.activity-row.is-reversed { opacity: .68; }
+.reverse-button { width: 34px; min-height: 34px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--muted); }
+.reverse-button:hover { border-color: var(--danger); color: var(--danger); }
+.reverse-button svg { width: 14px; }
+.reversed-badge { border-radius: 999px; padding: 4px 7px; background: color-mix(in srgb, var(--danger) 10%, var(--paper)); color: var(--danger); font-size: 8px; font-weight: 760; text-transform: uppercase; letter-spacing: .05em; }
 .toast-region { position: fixed; z-index: 100; right: 18px; bottom: calc(92px + var(--safe-bottom)); width: min(380px, calc(100vw - 36px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 .toast { min-height: 54px; display: grid; grid-template-columns: 28px 1fr 36px; align-items: center; gap: 10px; padding: 10px 10px 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--paper) 94%, transparent); box-shadow: var(--shadow); color: var(--ink); pointer-events: auto; backdrop-filter: blur(18px); animation: toast-in .18s ease-out; }
 .toast > span { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; background: var(--accent-soft); color: var(--accent); }
@@ -746,6 +785,7 @@ h1, h2, h3 { letter-spacing: -.035em; }
 .account-builder-fields .currency-amount-control { min-height: 43px; border-radius: 11px; padding: 0 10px; }
 .account-builder-fields .currency-amount-control input { min-height: 41px; font-size: 15px; }
 .account-builder-fields .currency-amount-code { font-size: 9px; }
+.account-builder-fields .currency-picker { margin: 0; gap: 6px; }
 .add-account-row { width: fit-content; min-height: 40px; display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--accent); font-size: 11px; font-weight: 750; }
 .add-account-row svg { width: 14px; }
 .account-sheet-meta { display: flex; align-items: center; justify-content: space-between; margin: -3px 0 18px; color: var(--muted); font-size: 11px; font-weight: 700; }
