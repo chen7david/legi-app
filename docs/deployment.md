@@ -33,14 +33,14 @@ Required access for Codex or another operator:
 Authenticate locally and confirm the target account:
 
 ```sh
-pnpm --filter @legi/worker exec wrangler login
-pnpm --filter @legi/worker exec wrangler whoami
+pnpm --filter @legi/api exec wrangler login
+pnpm --filter @legi/api exec wrangler whoami
 ```
 
 Create isolated staging and production resources:
 
 ```sh
-cd apps/worker
+cd apps/api
 pnpm exec wrangler d1 create legi-control-staging
 pnpm exec wrangler d1 create legi-control
 pnpm exec wrangler r2 bucket create legi-attachments-staging
@@ -123,7 +123,7 @@ With both development servers running, verify:
 - `http://localhost:8787/api/health` returns `{"status":"ok","service":"legi"}`.
 - Signup provisions one personal ledger.
 - Creating a person and posting an expense returns success and updates the dashboard.
-- `/api/auth/providers` reports Google enabled after real local OAuth credentials are placed in `apps/worker/.dev.vars`.
+- `/api/auth/providers` reports Google enabled after real local OAuth credentials are placed in `apps/api/.dev.vars`.
 
 ## Release-readiness gaps
 

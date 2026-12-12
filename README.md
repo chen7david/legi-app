@@ -10,10 +10,10 @@ Configure the Worker environment and apply the local D1 migration before startin
 
 ```sh
 pnpm install
-cp apps/worker/.dev.vars.example apps/worker/.dev.vars
+cp apps/api/.dev.vars.example apps/api/.dev.vars
 ```
 
-Replace `BETTER_AUTH_SECRET` in `apps/worker/.dev.vars` with a random secret of at least 32 characters. To enable Google sign-in locally, add a Google OAuth client ID and secret there and register this authorized redirect URI in Google Cloud:
+Replace `BETTER_AUTH_SECRET` in `apps/api/.dev.vars` with a random secret of at least 32 characters. To enable Google sign-in locally, add a Google OAuth client ID and secret there and register this authorized redirect URI in Google Cloud:
 
 ```text
 http://localhost:5173/api/auth/callback/google
@@ -22,7 +22,7 @@ http://localhost:5173/api/auth/callback/google
 Google sign-in stays disabled until both credentials are configured. Then apply the local database schema:
 
 ```sh
-pnpm --filter @legi/worker exec wrangler d1 migrations apply legi-control --local
+pnpm --filter @legi/api exec wrangler d1 migrations apply legi-control --local
 ```
 
 For OAuth in production, register `https://<your-domain>/api/auth/callback/google` and set the Worker variable `BETTER_AUTH_URL` to the public app origin.
@@ -62,7 +62,7 @@ The configured public origins are `https://staging-legi.entix.org` for staging a
 ## Repository layout
 
 - `apps/web`: Vite PWA
-- `apps/worker`: Hono API and Ledger Durable Object
+- `apps/api`: Hono API and Ledger Durable Object, deployed on Cloudflare Workers
 - `packages/domain`: runtime-independent ledger rules
 - `packages/shared`: Zod API contracts
 - `packages/db`: D1 and ledger Drizzle schemas
