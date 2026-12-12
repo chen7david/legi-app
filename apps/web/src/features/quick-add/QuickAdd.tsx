@@ -181,7 +181,7 @@ export function QuickAdd({
     <div className="sheet-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <section className="quick-sheet" role="dialog" aria-modal="true" aria-labelledby="quick-title">
         <header>
-          <div><p className="eyebrow">New entry</p><h2 id="quick-title">Add money</h2></div>
+          <div><p className="eyebrow">New entry</p><h2 id="quick-title">Record transaction</h2></div>
           <button className="icon-button" aria-label="Close" onClick={onClose}><X /></button>
         </header>
         <div className="segments" aria-label="Transaction type">
