@@ -57,6 +57,8 @@ GitHub environment configuration expected by the workflow:
 
 The deploy workflow applies pending D1 migrations, deploys the Worker and web assets, synchronizes Worker secrets, then verifies `/api/health` and the Google provider endpoint.
 
+The configured public origins are `https://staging-legi.entix.org` for staging and `https://legi.entix.org` for production.
+
 ## Repository layout
 
 - `apps/web`: Vite PWA
