@@ -14,6 +14,7 @@ const transaction = (kind: string): Transaction => ({
   kind,
   status: "posted",
   externalId: null,
+  notes: null,
   dueOn: null,
   loanInterestBps: null,
   loanFeeMinor: null,

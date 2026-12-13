@@ -63,6 +63,7 @@ export type Transaction = {
   status: string;
   source?: string;
   externalId?: string | null;
+  notes?: string | null;
   createdAt?: string;
   dueOn: string | null;
   loanInterestBps: number | null;
@@ -184,10 +185,10 @@ export const api = {
     body: JSON.stringify(input),
   }),
   transactions: (ledgerId: string) => request<Transaction[]>(`/api/ledgers/${ledgerId}/transactions`),
-  reverseTransaction: (ledgerId: string, id: string) =>
+  reverseTransaction: (ledgerId: string, id: string, notes: string) =>
     request<{ id: string }>(`/api/ledgers/${ledgerId}/transactions/${encodeURIComponent(id)}/reverse`, {
       method: "POST",
-      body: JSON.stringify({}),
+      body: JSON.stringify({ notes }),
     }),
   planning: (ledgerId: string, asOf: string) =>
     request<PlanningSnapshot>(`/api/ledgers/${ledgerId}/planning?asOf=${encodeURIComponent(asOf)}`),

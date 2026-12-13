@@ -1,13 +1,13 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ArrowDownLeft, ArrowLeft, ArrowUpRight, RotateCcw } from "lucide-react";
-import type { Account } from "../../app/api";
+import type { Account, Transaction } from "../../app/api";
 import { MoneyValue } from "../../components/money";
 import type { FxRateSnapshot } from "../../lib/currency";
 import { formatMoney } from "../../lib/currency";
 import { transactionFlowLabel } from "../../lib/transactions";
 import { useAccounts } from "./hooks/use-accounts";
 import { useTransactions } from "../ledger/hooks/use-ledger-data";
-import { useReverseTransaction } from "../activity/hooks/use-reverse-transaction";
+import { ReverseTransactionSheet } from "../activity/ReverseTransactionSheet";
 
 export function AccountHistory({
   ledgerId,
@@ -24,7 +24,7 @@ export function AccountHistory({
 }) {
   const accounts = useAccounts(ledgerId);
   const transactions = useTransactions(ledgerId);
-  const reverseTransaction = useReverseTransaction(ledgerId);
+  const [reverseTarget, setReverseTarget] = useState<Transaction | null>(null);
   const rates = fxSnapshot?.rates ?? {};
   const allAccounts = accounts.data ?? [];
   const currentAccount = allAccounts.find((item) => item.id === account.id) ?? account;
@@ -72,12 +72,7 @@ export function AccountHistory({
                 <button
                   className="reverse-button"
                   aria-label={`Reverse ${transaction.description}`}
-                  disabled={reverseTransaction.isPending}
-                  onClick={() => {
-                    if (window.confirm(`Reverse “${transaction.description}”? Opposite entries will restore the previous balance.`)) {
-                      reverseTransaction.mutate(transaction.id);
-                    }
-                  }}
+                  onClick={() => setReverseTarget(transaction)}
                 >
                   <RotateCcw />
                 </button>
@@ -91,12 +86,14 @@ export function AccountHistory({
                 <div><dt>Transaction ID</dt><dd>{transaction.id}</dd></div>
                 <div><dt>External reference</dt><dd>{transaction.externalId || "None"}</dd></div>
                 <div><dt>Linked transaction</dt><dd>{transaction.reversedByTransactionId || transaction.reversesTransactionId || "None"}</dd></div>
+                <div><dt>Note</dt><dd>{transaction.notes || "None"}</dd></div>
               </dl>
             </details>
           </article>
         ))}
         {!transactions.isLoading && !entries.length && <p className="empty">No transactions affect this account yet.</p>}
       </div>
+      {reverseTarget && <ReverseTransactionSheet ledgerId={ledgerId} transaction={reverseTarget} onClose={() => setReverseTarget(null)} />}
     </section>
   );
 }

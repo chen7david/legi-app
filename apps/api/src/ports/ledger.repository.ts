@@ -44,6 +44,7 @@ export type LedgerTransaction = {
   status: "posted";
   source: string;
   externalId: string | null;
+  notes: string | null;
   createdAt: string;
   dueOn: string | null;
   loanInterestBps: number | null;
@@ -131,7 +132,7 @@ export interface LedgerRepository {
     payableAccountId: string;
   }>;
   createTransaction(input: CreateTransactionRecord): Promise<{ id: string }>;
-  reverseTransaction(id: string, actorId: string): Promise<{ id: string }>;
+  reverseTransaction(id: string, notes: string, actorId: string): Promise<{ id: string }>;
   listTransactions(): Promise<LedgerTransaction[]>;
   dashboard(): Promise<Dashboard>;
   listRecurringPayments(): Promise<RecurringPayment[]>;

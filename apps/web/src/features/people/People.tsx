@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { HandCoins, HeartHandshake } from "lucide-react";
+import type { Person } from "../../app/api";
 import { MoneyValue } from "../../components/money";
 import type { FxRateSnapshot } from "../../lib/currency";
 import { CreatePersonSheet } from "./CreatePersonSheet";
@@ -8,10 +10,14 @@ export function People({
   ledgerId,
   displayCurrency,
   fxSnapshot,
+  onRecordRepayment,
+  onForgiveDebt,
 }: {
   ledgerId: string;
   displayCurrency: string;
   fxSnapshot?: FxRateSnapshot | undefined;
+  onRecordRepayment: (person: Person, direction: "owed_to_me" | "i_owe") => void;
+  onForgiveDebt: (person: Person, direction: "owed_to_me" | "i_owe") => void;
 }) {
   const people = usePeople(ledgerId);
   const [formOpen, setFormOpen] = useState(false);
@@ -23,11 +29,18 @@ export function People({
       <div className="list-card">
         {people.data?.map((person) => {
           const balance = person.owedToYouMinor - person.youOweMinor;
+          const direction = balance >= 0 ? "owed_to_me" : "i_owe";
           return (
-            <div className="list-row" key={person.id}>
+            <div className="list-row person-row" key={person.id}>
               <span className="icon-disc person-icon">{person.displayName.slice(0, 1)}</span>
               <span className="row-name"><b>{person.displayName}</b><small>{balance >= 0 ? "Owes you" : "You owe"}</small></span>
               <MoneyValue amountMinor={balance} currency={person.currency} displayCurrency={displayCurrency} rates={rates} />
+              {balance !== 0 && (
+                <span className="person-actions">
+                  <button onClick={() => onRecordRepayment(person, direction)}><HandCoins /> Repay</button>
+                  <button onClick={() => onForgiveDebt(person, direction)}><HeartHandshake /> Forgive</button>
+                </span>
+              )}
             </div>
           );
         })}

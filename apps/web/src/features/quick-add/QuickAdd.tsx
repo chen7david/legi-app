@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, ArrowUpFromLine, Landmark, X } from "lucide-react";
-import type { Account } from "../../app/api";
+import { ArrowRight, ArrowUpFromLine, HandCoins, Landmark, X } from "lucide-react";
 import type { QuickTransactionInput } from "@legi/shared";
 import { CurrencyAmountInput } from "../../components/currency-amount-input";
 import { CurrencyBadge, TransferRate } from "../../components/money";
@@ -9,43 +8,19 @@ import { convertMinor, formatMoney, majorToMinor } from "../../lib/currency";
 import { useAccounts } from "../accounts/hooks/use-accounts";
 import { usePeople } from "../people/hooks/use-people";
 import { useQuickTransaction } from "./hooks/use-quick-transaction";
+import {
+  accountOptions,
+  defaultDescription,
+  descriptionLabel,
+  descriptionPlaceholder,
+  labelForKind,
+  quickKinds,
+  titleForKind,
+  type QuickKind,
+} from "./quick-add-model";
+import { AccountBalanceHint, AccountSelect } from "./quick-add-fields";
 
-export type QuickKind = Extract<QuickTransactionInput["kind"], "expense" | "income" | "transfer" | "lend" | "borrow">;
-
-const quickKinds: QuickKind[] = ["expense", "income", "transfer", "lend", "borrow"];
-
-function defaultDescription(kind: QuickKind): string {
-  switch (kind) {
-    case "expense": return "Expense";
-    case "income": return "Income";
-    case "transfer": return "Transfer";
-    case "lend": return "Loan";
-    case "borrow": return "Borrowed";
-  }
-}
-
-function labelForKind(kind: QuickKind): string {
-  return kind === "lend" ? "Lend" : `${kind[0]!.toUpperCase()}${kind.slice(1)}`;
-}
-
-function titleForKind(kind: QuickKind): string {
-  switch (kind) {
-    case "expense": return "Record payment";
-    case "income": return "Record income";
-    case "transfer": return "Move money";
-    case "lend": return "Lend money";
-    case "borrow": return "Record borrowing";
-  }
-}
-
-function accountOptions(accounts: readonly Account[], types: readonly string[]): Account[] {
-  return accounts.filter((account) =>
-    types.includes(account.type)
-    && account.parentId !== null
-    && account.personId === null
-    && account.archivedAt === null,
-  );
-}
+export type { QuickKind } from "./quick-add-model";
 
 export function QuickAdd({
   ledgerId,
@@ -53,6 +28,8 @@ export function QuickAdd({
   fxSnapshot,
   initialKind = "expense",
   initialAccountId = "",
+  initialPersonId = "",
+  initialForgivenessDirection = "owed_to_me",
   onClose,
 }: {
   ledgerId: string;
@@ -60,6 +37,8 @@ export function QuickAdd({
   fxSnapshot?: FxRateSnapshot | undefined;
   initialKind?: QuickKind;
   initialAccountId?: string;
+  initialPersonId?: string;
+  initialForgivenessDirection?: "owed_to_me" | "i_owe";
   onClose: () => void;
 }) {
   const [kind, setKind] = useState<QuickKind>(initialKind);
@@ -69,14 +48,16 @@ export function QuickAdd({
   const [toAccountId, setToAccountId] = useState("");
   const [categoryAccountId, setCategoryAccountId] = useState("");
   const [incomeAccountId, setIncomeAccountId] = useState("");
-  const [personId, setPersonId] = useState("");
+  const [personId, setPersonId] = useState(initialPersonId);
+  const [forgivenessDirection, setForgivenessDirection] = useState<"owed_to_me" | "i_owe">(initialForgivenessDirection);
   const [loanDueOn, setLoanDueOn] = useState("");
   const [loanChargeType, setLoanChargeType] = useState<"none" | "interest" | "flat">("none");
   const [loanInterestRate, setLoanInterestRate] = useState("");
   const [loanFee, setLoanFee] = useState("");
   const [error, setError] = useState("");
   const accountsQuery = useAccounts(ledgerId);
-  const peopleQuery = usePeople(ledgerId, kind === "lend" || kind === "borrow");
+  const usesPerson = ["lend", "borrow", "repayment_in", "repayment_out", "debt_forgiveness"].includes(kind);
+  const peopleQuery = usePeople(ledgerId, usesPerson);
   const quickTransaction = useQuickTransaction(ledgerId);
   const accounts = accountsQuery.data ?? [];
   const assetAccounts = accountOptions(accounts, ["asset"])
@@ -86,17 +67,26 @@ export function QuickAdd({
   const allExpenseAccounts = accountOptions(accounts, ["expense"]);
   const allIncomeAccounts = accountOptions(accounts, ["income"]);
   const people = peopleQuery.data ?? [];
-  const defaultFunding = fundingAccounts.find((account) => account.name === "Chequing") ?? assetAccounts[0];
+  const selectedPerson = people.find((person) => person.id === personId);
+  const personAssetAccounts = selectedPerson
+    ? assetAccounts.filter((account) => account.currency === selectedPerson.currency)
+    : assetAccounts;
+  const personFundingAccounts = selectedPerson
+    ? fundingAccounts.filter((account) => account.currency === selectedPerson.currency)
+    : fundingAccounts;
+  const defaultFunding = personFundingAccounts.find((account) => account.name === "Chequing") ?? personAssetAccounts[0];
   const selectedFundingId = fromAccountId || defaultFunding?.id || "";
-  const defaultDestination = assetAccounts.find((account) => account.name === "Chequing") ?? assetAccounts[0];
+  const defaultDestination = personAssetAccounts.find((account) => account.name === "Chequing") ?? personAssetAccounts[0];
   const selectedDestinationId = toAccountId || defaultDestination?.id || "";
   const rates = fxSnapshot?.rates ?? {};
 
   const sourcePreview = accounts.find((item) => item.id === selectedFundingId);
   const destinationPreview = accounts.find((item) => item.id === selectedDestinationId);
-  const amountCurrency = kind === "income" || kind === "borrow"
-    ? destinationPreview?.currency
-    : sourcePreview?.currency;
+  const amountCurrency = kind === "debt_forgiveness"
+    ? selectedPerson?.currency
+    : kind === "income" || kind === "borrow" || kind === "repayment_in"
+      ? destinationPreview?.currency
+      : sourcePreview?.currency;
   const expenseAccounts = allExpenseAccounts.filter((account) => account.currency === sourcePreview?.currency);
   const incomeAccounts = allIncomeAccounts.filter((account) => account.currency === destinationPreview?.currency);
   const offeredCategory = expenseAccounts.find((account) => account.id === categoryAccountId);
@@ -132,7 +122,12 @@ export function QuickAdd({
     const person = people.find((item) => item.id === personId);
     const sourceAccount = accounts.find((item) => item.id === selectedFundingId);
     const destinationAccount = accounts.find((item) => item.id === selectedDestinationId);
-    const currencyAccount = kind === "income" || kind === "borrow" ? destinationAccount : sourceAccount;
+    const currency = kind === "debt_forgiveness"
+      ? person?.currency
+      : kind === "income" || kind === "borrow" || kind === "repayment_in"
+        ? destinationAccount?.currency
+        : sourceAccount?.currency;
+    const currencyAccount = currency ? { currency } : undefined;
     if (!currencyAccount) {
       setError("Add or choose an account first.");
       return;
@@ -146,7 +141,7 @@ export function QuickAdd({
     const input: QuickTransactionInput = {
       kind,
       occurredOn: new Date().toISOString().slice(0, 10),
-      description: description.trim() || defaultDescription(kind),
+      description: description.trim() || `${defaultDescription(kind)}${person ? ` — ${person.displayName}` : ""}`,
       amountMinor,
       currency: currencyAccount.currency,
     };
@@ -207,8 +202,39 @@ export function QuickAdd({
           }
           input.loanFeeMinor = feeMinor;
         }
-      } else {
+      } else if (kind === "borrow") {
         input.toAccountId = selectedDestinationId;
+        input.payableAccountId = person.payableAccountId;
+      } else if (kind === "repayment_in") {
+        if (!selectedDestinationId) {
+          setError("Choose where the repayment was deposited.");
+          return;
+        }
+        if (amountMinor > person.owedToYouMinor) {
+          setError("Repayment cannot exceed the amount this person owes you.");
+          return;
+        }
+        input.toAccountId = selectedDestinationId;
+        input.receivableAccountId = person.receivableAccountId;
+      } else if (kind === "repayment_out") {
+        if (!selectedFundingId) {
+          setError("Choose the account used for repayment.");
+          return;
+        }
+        if (amountMinor > person.youOweMinor) {
+          setError("Repayment cannot exceed the amount you owe this person.");
+          return;
+        }
+        input.fromAccountId = selectedFundingId;
+        input.payableAccountId = person.payableAccountId;
+      } else {
+        const outstanding = forgivenessDirection === "owed_to_me" ? person.owedToYouMinor : person.youOweMinor;
+        if (amountMinor > outstanding) {
+          setError("Forgiveness cannot exceed the outstanding balance.");
+          return;
+        }
+        input.forgivenessDirection = forgivenessDirection;
+        input.receivableAccountId = person.receivableAccountId;
         input.payableAccountId = person.payableAccountId;
       }
     }
@@ -229,13 +255,17 @@ export function QuickAdd({
           <div><p className="eyebrow">New entry</p><h2 id="quick-title">{titleForKind(kind)}</h2></div>
           <button className="icon-button" aria-label="Close" onClick={onClose}><X /></button>
         </header>
-        <div className="segments" aria-label="Transaction type">
-          {quickKinds.map((item) => (
-            <button key={item} className={kind === item ? "active" : ""} onClick={() => { setKind(item); setError(""); }}>
-              {labelForKind(item)}
-            </button>
-          ))}
-        </div>
+        {quickKinds.includes(kind) ? (
+          <div className="segments" aria-label="Transaction type">
+            {quickKinds.map((item) => (
+              <button key={item} className={kind === item ? "active" : ""} onClick={() => { setKind(item); setError(""); }}>
+                {labelForKind(item)}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="contextual-entry"><HandCoins /><span>{kind === "debt_forgiveness" ? "Forgiveness entry" : "Person repayment"}</span></div>
+        )}
         <CurrencyAmountInput
           currency={amountCurrency ?? "USD"}
           value={amount}
@@ -280,22 +310,36 @@ export function QuickAdd({
             </div>
           )}
         </>}
-        {(kind === "lend" || kind === "borrow") && <>
+        {usesPerson && <>
           <label className="text-field"><span>Person</span>
             <select className="select-field" value={personId} onChange={(event) => setPersonId(event.target.value)}>
               <option value="">Choose a person</option>
               {people.map((person) => <option key={person.id} value={person.id}>{person.displayName} · {person.currency}</option>)}
             </select>
           </label>
-          <AccountSelect
-            label={kind === "lend" ? "Lend from" : "Received into"}
-            value={kind === "lend" ? selectedFundingId : selectedDestinationId}
-            accounts={assetAccounts}
-            onChange={kind === "lend" ? setFromAccountId : setToAccountId}
-          />
-          {(kind === "lend" ? sourcePreview : destinationPreview) && (
-            <AccountBalanceHint account={(kind === "lend" ? sourcePreview : destinationPreview)!} />
-          )}
+          {kind === "debt_forgiveness" && <>
+            <div className="transaction-explainer">
+              <HandCoins />
+              <div><b>Clear part of this balance</b><p>No cash moves. Legi records a Debt Forgiveness category and reduces the person’s receivable or payable.</p></div>
+            </div>
+            <label className="text-field"><span>Balance to forgive</span>
+              <select className="select-field" value={forgivenessDirection} onChange={(event) => setForgivenessDirection(event.target.value as typeof forgivenessDirection)}>
+                <option value="owed_to_me">They owe me</option>
+                <option value="i_owe">I owe them</option>
+              </select>
+            </label>
+          </>}
+          {kind !== "debt_forgiveness" && <>
+            <AccountSelect
+              label={kind === "lend" ? "Lend from" : kind === "borrow" ? "Received into" : kind === "repayment_in" ? "Deposit repayment into" : "Repay from"}
+              value={kind === "lend" || kind === "repayment_out" ? selectedFundingId : selectedDestinationId}
+              accounts={personAssetAccounts}
+              onChange={kind === "lend" || kind === "repayment_out" ? setFromAccountId : setToAccountId}
+            />
+            {(kind === "lend" || kind === "repayment_out" ? sourcePreview : destinationPreview) && (
+              <AccountBalanceHint account={(kind === "lend" || kind === "repayment_out" ? sourcePreview : destinationPreview)!} />
+            )}
+          </>}
         </>}
         {kind === "lend" && (
           <section className="loan-terms">
@@ -324,7 +368,7 @@ export function QuickAdd({
         {accountsQuery.error && <p className="form-error" role="alert">Could not load accounts: {accountsQuery.error.message}</p>}
         {peopleQuery.error && <p className="form-error" role="alert">Could not load people: {peopleQuery.error.message}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="save-button" disabled={quickTransaction.isPending || accountsQuery.isLoading || ((kind === "lend" || kind === "borrow") && peopleQuery.isLoading)} onClick={() => void save()}>
+        <button className="save-button" disabled={quickTransaction.isPending || accountsQuery.isLoading || (usesPerson && peopleQuery.isLoading)} onClick={() => void save()}>
           {quickTransaction.isPending
             ? "Saving…"
             : kind === "transfer"
@@ -333,62 +377,13 @@ export function QuickAdd({
                 ? "Record income"
                 : kind === "expense"
                   ? "Record payment"
+                  : kind === "repayment_in" || kind === "repayment_out"
+                    ? "Record repayment"
+                    : kind === "debt_forgiveness"
+                      ? "Forgive debt"
                   : "Save"}
         </button>
       </section>
     </div>
-  );
-}
-
-function AccountSelect({
-  label,
-  value,
-  accounts,
-  onChange,
-  hideLabel = false,
-  placeholder = "Choose an account",
-}: {
-  label: string;
-  value: string;
-  accounts: Account[];
-  onChange: (id: string) => void;
-  hideLabel?: boolean;
-  placeholder?: string;
-}) {
-  return (
-    <label className={`text-field ${hideLabel ? "compact-field" : ""}`}>
-      {!hideLabel && <span>{label}</span>}
-      <select className="select-field" value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="">{placeholder}</option>
-        {accounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {account.currency}</option>)}
-      </select>
-    </label>
-  );
-}
-
-function descriptionLabel(kind: QuickKind): string {
-  if (kind === "income") return "Paid by / note";
-  if (kind === "expense") return "Merchant / note";
-  return "Note";
-}
-
-function descriptionPlaceholder(kind: QuickKind): string {
-  if (kind === "income") return "Who paid you? e.g. Acme Corp or payroll";
-  if (kind === "expense") return "Who did you pay?";
-  return "What was it for?";
-}
-
-function AccountBalanceHint({
-  account,
-  compact = false,
-}: {
-  account: Account;
-  compact?: boolean;
-}) {
-  return (
-    <span className={`selected-account-balance ${compact ? "compact" : ""}`}>
-      <span>{account.type === "liability" ? "Current owed" : "Current balance"}</span>
-      <strong>{formatMoney(account.balanceMinor, account.currency)}</strong>
-    </span>
   );
 }
