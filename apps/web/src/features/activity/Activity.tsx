@@ -1,11 +1,13 @@
+import { useState } from "react";
 import { ArrowRight, RotateCcw } from "lucide-react";
+import type { Transaction } from "../../app/api";
 import { MoneyValue } from "../../components/money";
 import { useTransactions } from "../ledger/hooks/use-ledger-data";
 import type { FxRateSnapshot } from "../../lib/currency";
 import { transactionDisplayAmount } from "../../lib/currency";
 import { transactionFlowLabel } from "../../lib/transactions";
 import { useAccounts } from "../accounts/hooks/use-accounts";
-import { useReverseTransaction } from "./hooks/use-reverse-transaction";
+import { ReverseTransactionSheet } from "./ReverseTransactionSheet";
 
 export function Activity({
   ledgerId,
@@ -18,7 +20,7 @@ export function Activity({
 }) {
   const transactions = useTransactions(ledgerId);
   const accounts = useAccounts(ledgerId);
-  const reverseTransaction = useReverseTransaction(ledgerId);
+  const [reverseTarget, setReverseTarget] = useState<Transaction | null>(null);
   const rates = fxSnapshot?.rates ?? {};
   return (
     <section className="screen">
@@ -40,12 +42,7 @@ export function Activity({
                 <button
                   className="reverse-button"
                   aria-label={`Reverse ${item.description}`}
-                  disabled={reverseTransaction.isPending}
-                  onClick={() => {
-                    if (window.confirm(`Reverse “${item.description}”? Opposite entries will restore the previous balances.`)) {
-                      reverseTransaction.mutate(item.id);
-                    }
-                  }}
+                  onClick={() => setReverseTarget(item)}
                 >
                   <RotateCcw />
                 </button>
@@ -56,6 +53,7 @@ export function Activity({
         })}
         {!transactions.isLoading && !transactions.error && !transactions.data?.length && <p className="empty">No transactions yet.</p>}
       </div>
+      {reverseTarget && <ReverseTransactionSheet ledgerId={ledgerId} transaction={reverseTarget} onClose={() => setReverseTarget(null)} />}
     </section>
   );
 }

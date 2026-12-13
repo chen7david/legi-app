@@ -12,7 +12,7 @@ export class SqliteTransactionStore {
     this.insertTransaction = insertTransaction;
   }
 
-  async reverseTransaction(id: string, actorId: string): Promise<{ id: string }> {
+  async reverseTransaction(id: string, notes: string, actorId: string): Promise<{ id: string }> {
     let reversalId = "";
     this.storage.transactionSync(() => {
       const existing = this.storage.sql.exec(
@@ -49,6 +49,7 @@ export class SqliteTransactionStore {
         postings,
         source: "manual",
         externalId: null,
+        notes,
         reversesTransactionId: id,
         createdBy: actorId,
       });

@@ -69,8 +69,8 @@ export class DurableObjectLedgerRepository implements LedgerRepository {
     });
   }
 
-  reverseTransaction(id: string, actorId: string): Promise<{ id: string }> {
-    return this.request(`/transactions/${encodeURIComponent(id)}/reverse`, "POST", { actorId });
+  reverseTransaction(id: string, notes: string, actorId: string): Promise<{ id: string }> {
+    return this.request(`/transactions/${encodeURIComponent(id)}/reverse`, "POST", { notes, actorId });
   }
 
   listTransactions(): Promise<LedgerTransaction[]> {

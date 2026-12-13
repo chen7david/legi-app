@@ -220,14 +220,14 @@ export class SqliteLedgerRepository implements LedgerRepository {
     return { id };
   }
 
-  async reverseTransaction(id: string, actorId: string): Promise<{ id: string }> {
-    return this.transactionStore.reverseTransaction(id, actorId);
+  async reverseTransaction(id: string, notes: string, actorId: string): Promise<{ id: string }> {
+    return this.transactionStore.reverseTransaction(id, notes, actorId);
   }
 
   async listTransactions(): Promise<LedgerTransaction[]> {
     const rows = this.storage.sql.exec(
       `SELECT tx.id,tx.occurred_on AS occurredOn,tx.description,tx.kind,tx.status,tx.source,
-              tx.external_id AS externalId,
+              tx.external_id AS externalId,tx.notes,
               tx.created_at AS createdAt,tx.due_on AS dueOn,
               tx.loan_interest_bps AS loanInterestBps,tx.loan_fee_minor AS loanFeeMinor,
               tx.reverses_transaction_id AS reversesTransactionId,
@@ -253,6 +253,7 @@ export class SqliteLedgerRepository implements LedgerRepository {
       status: "posted",
       source: String(row.source),
       externalId: nullableString(row.externalId),
+      notes: nullableString(row.notes),
       createdAt: String(row.createdAt),
       dueOn: nullableString(row.dueOn),
       loanInterestBps: row.loanInterestBps === null ? null : Number(row.loanInterestBps),

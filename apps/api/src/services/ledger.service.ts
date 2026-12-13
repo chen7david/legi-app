@@ -57,7 +57,7 @@ export function createLedgerService(repository: LedgerRepository) {
       currency: input.currency ?? "USD",
     }),
     listTransactions: () => repository.listTransactions(),
-    reverseTransaction: (id: string, actorId: string) => repository.reverseTransaction(id, actorId),
+    reverseTransaction: (id: string, notes: string, actorId: string) => repository.reverseTransaction(id, notes, actorId),
     listRecurringPayments: () => repository.listRecurringPayments(),
     listBudgets: (asOf: string) => repository.listBudgets(asOf),
 
@@ -117,6 +117,7 @@ export function createLedgerService(repository: LedgerRepository) {
       let postings: CreateTransactionRecord["postings"];
       let expenseAccountId = input.expenseAccountId;
       let incomeAccountId = input.incomeAccountId;
+      let forgivenessAccountId: string | undefined;
 
       if (input.kind === "expense" && !expenseAccountId
         && !findDefaultAccount(accountById, "expense", "Other", input.currency)) {
@@ -150,8 +151,47 @@ export function createLedgerService(repository: LedgerRepository) {
         });
         additionalAccountCurrencies.set(incomeAccountId, input.currency);
       }
+      if (input.kind === "debt_forgiveness") {
+        const categoryType = input.forgivenessDirection === "i_owe" ? "income" : "expense";
+        forgivenessAccountId = (await repository.ensureCategoryAccount(
+          categoryType,
+          "Debt Forgiveness",
+          input.currency,
+        )).id;
+        if (forgivenessAccountId) {
+          accountById.set(forgivenessAccountId, {
+            id: forgivenessAccountId,
+            parentId: "",
+            name: "Debt Forgiveness",
+            type: categoryType,
+            currency: input.currency,
+            personId: null,
+            isSystem: true,
+            archivedAt: null,
+            balanceMinor: 0,
+          });
+          additionalAccountCurrencies.set(forgivenessAccountId, input.currency);
+        }
+      }
 
-      if (input.kind === "opening_balance") {
+      if (input.kind === "debt_forgiveness") {
+        if (!forgivenessAccountId || !input.forgivenessDirection) {
+          throw new LedgerApplicationError("FORGIVENESS_DIRECTION_REQUIRED", "Choose which debt is being forgiven");
+        }
+        if (input.forgivenessDirection === "owed_to_me") {
+          const receivable = requireAccount(accountById, input.receivableAccountId, "Choose the person's receivable account");
+          postings = [
+            { accountId: forgivenessAccountId, amountMinor: minorUnits(input.amountMinor), currency: input.currency },
+            { accountId: receivable.id, amountMinor: minorUnits(-input.amountMinor), currency: input.currency },
+          ];
+        } else {
+          const payable = requireAccount(accountById, input.payableAccountId, "Choose the person's payable account");
+          postings = [
+            { accountId: payable.id, amountMinor: minorUnits(input.amountMinor), currency: input.currency },
+            { accountId: forgivenessAccountId, amountMinor: minorUnits(-input.amountMinor), currency: input.currency },
+          ];
+        }
+      } else if (input.kind === "opening_balance") {
         const account = requireAccount(accountById, input.accountId, "Choose an account for the opening balance");
         const equity = accounts.find((item) =>
           item.type === "equity"
@@ -336,6 +376,8 @@ function templateInputFor(
       };
     case "opening_balance":
       throw new LedgerApplicationError("INVALID_TRANSACTION_KIND", "Opening balances use the opening-balance flow");
+    case "debt_forgiveness":
+      throw new LedgerApplicationError("INVALID_TRANSACTION_KIND", "Debt forgiveness uses the forgiveness flow");
   }
 }
 

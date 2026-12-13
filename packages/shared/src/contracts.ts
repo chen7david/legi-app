@@ -10,7 +10,7 @@ export const postingSchema = z.object({
 const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isValidDate);
 
 export const quickTransactionSchema = z.object({
-  kind: z.enum(["expense", "income", "transfer", "lend", "borrow", "repayment_in", "repayment_out", "card_payment", "opening_balance"]),
+  kind: z.enum(["expense", "income", "transfer", "lend", "borrow", "repayment_in", "repayment_out", "debt_forgiveness", "card_payment", "opening_balance"]),
   occurredOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isValidDate),
   description: z.string().trim().min(1).max(500),
   amountMinor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
@@ -30,6 +30,7 @@ export const quickTransactionSchema = z.object({
   dueOn: isoDateSchema.optional(),
   loanInterestBps: z.number().int().min(0).max(100_000).optional(),
   loanFeeMinor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+  forgivenessDirection: z.enum(["owed_to_me", "i_owe"]).optional(),
 });
 
 export const accountCreateSchema = z.object({
@@ -87,13 +88,17 @@ export const budgetCreateSchema = z.object({
 export const transactionCreateSchema = z.object({
   occurredOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isValidDate),
   description: z.string().trim().min(1).max(500),
-  kind: z.enum(["expense", "income", "transfer", "lend", "borrow", "repayment_in", "repayment_out", "opening_balance", "adjustment", "exchange", "other"]),
+  kind: z.enum(["expense", "income", "transfer", "lend", "borrow", "repayment_in", "repayment_out", "debt_forgiveness", "card_payment", "opening_balance", "adjustment", "exchange", "reversal", "other"]),
   postings: z.array(postingSchema).min(2),
   externalId: z.string().min(1).max(200).optional(),
   notes: z.string().max(5000).optional(),
   dueOn: isoDateSchema.optional(),
   loanInterestBps: z.number().int().min(0).max(100_000).optional(),
   loanFeeMinor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+});
+
+export const reverseTransactionSchema = z.object({
+  notes: z.string().trim().min(3).max(5000),
 });
 
 export const errorEnvelopeSchema = z.object({
