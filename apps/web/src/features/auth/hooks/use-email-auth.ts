@@ -22,7 +22,8 @@ export function useEmailAuth() {
 export function useGoogleSignIn() {
   return useMutation({
     mutationFn: async () => {
-      const result = await authClient.signIn.social({ provider: "google", callbackURL: "/" });
+      const callbackURL = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      const result = await authClient.signIn.social({ provider: "google", callbackURL });
       if (result.error) throw new Error(result.error.message);
     },
   });

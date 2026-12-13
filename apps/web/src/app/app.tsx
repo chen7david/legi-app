@@ -24,15 +24,19 @@ import { More } from "../features/settings/More";
 import { useFxRates } from "../hooks/use-fx-rates";
 import { initialTheme, type Theme } from "../lib/theme";
 import type { Account } from "./api";
-
-type Tab = "home" | "activity" | "people" | "planning" | "categories" | "more" | "admin";
+import {
+  APP_PATHS,
+  accountHistoryPath,
+  parseAppRoute,
+  routeTitle,
+} from "./navigation";
 
 const AdminDashboard = lazy(() =>
   import("../features/admin/AdminDashboard").then((module) => ({ default: module.AdminDashboard })),
 );
 
 export function App() {
-  const [tab, setTab] = useState<Tab>("home");
+  const [locationKey, setLocationKey] = useState(() => `${window.location.pathname}${window.location.search}${window.location.hash}`);
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickKind, setQuickKind] = useState<QuickKind>("expense");
   const [quickAccountId, setQuickAccountId] = useState("");
@@ -40,9 +44,27 @@ export function App() {
   const [quickForgivenessDirection, setQuickForgivenessDirection] = useState<"owed_to_me" | "i_owe">("owed_to_me");
   const [accountFormOpen, setAccountFormOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
-  const [historyAccount, setHistoryAccount] = useState<Account | null>(null);
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [displayCurrency, setDisplayCurrency] = useState("USD");
+  const locationUrl = new URL(locationKey, window.location.origin);
+  const route = parseAppRoute(locationUrl.pathname, locationUrl.search);
+
+  function navigate(path: string, options: { replace?: boolean; preserveScroll?: boolean } = {}): void {
+    if (path !== locationKey) {
+      if (options.replace) window.history.replaceState({}, "", path);
+      else window.history.pushState({}, "", path);
+      setLocationKey(path);
+    }
+    if (!options.preserveScroll) window.scrollTo({ top: 0, behavior: "auto" });
+  }
+
+  useEffect(() => {
+    function restoreLocation(): void {
+      setLocationKey(`${window.location.pathname}${window.location.search}${window.location.hash}`);
+    }
+    window.addEventListener("popstate", restoreLocation);
+    return () => window.removeEventListener("popstate", restoreLocation);
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -62,6 +84,21 @@ export function App() {
   const transactionHistory = useTransactions(ledger?.ledgerId, onboardingFlag);
   const fxRates = useFxRates(displayCurrency);
   const signOut = useSignOut();
+
+  useEffect(() => {
+    if (!user || !ledger) return;
+    document.title = `${routeTitle(route.tab)} · Legi`;
+    if (route.pathname === "/") {
+      window.history.replaceState({}, "", APP_PATHS.home);
+      setLocationKey(APP_PATHS.home);
+    }
+  }, [ledger, route.pathname, route.tab, user]);
+
+  useEffect(() => {
+    if (!user || !meQuery.data || meQuery.data.isAdmin || route.tab !== "admin") return;
+    window.history.replaceState({}, "", APP_PATHS.more);
+    setLocationKey(APP_PATHS.more);
+  }, [meQuery.data, route.tab, user]);
 
   useEffect(() => {
     if (!ledger) return;
@@ -120,9 +157,9 @@ export function App() {
       }}
     />;
   }
-  if (tab === "admin" && meQuery.data?.isAdmin) {
+  if (route.tab === "admin" && meQuery.data?.isAdmin) {
     return <Suspense fallback={<main className="admin-shell"><div className="skeleton admin-loading" /></main>}>
-      <AdminDashboard theme={theme} onToggleTheme={toggleTheme} onExit={() => setTab("more")} />
+      <AdminDashboard theme={theme} onToggleTheme={toggleTheme} onExit={() => navigate(APP_PATHS.more)} />
     </Suspense>;
   }
 
@@ -136,14 +173,14 @@ export function App() {
           </div>
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
         </header>
-        {tab === "home" && historyAccount && <AccountHistory
+        {route.tab === "account-history" && route.accountId && <AccountHistory
           ledgerId={ledger.ledgerId}
-          account={historyAccount}
+          accountId={route.accountId}
           displayCurrency={displayCurrency}
           fxSnapshot={fxRates.data}
-          onBack={() => setHistoryAccount(null)}
+          onBack={() => navigate(APP_PATHS.home)}
         />}
-        {tab === "home" && !historyAccount && <Home
+        {route.tab === "home" && <Home
           userName={user.name}
           {...(dashboard.data ? { data: dashboard.data } : {})}
           loading={dashboard.isLoading}
@@ -155,11 +192,17 @@ export function App() {
           onRecordIncome={() => openQuickAdd("income")}
           onRecordPaymentForAccount={(accountId) => openQuickAdd("expense", accountId)}
           onEditAccount={setEditingAccount}
-          onViewAccountHistory={setHistoryAccount}
-          onViewActivity={() => setTab("activity")}
+          onViewAccountHistory={(account) => navigate(accountHistoryPath(account.id))}
+          onViewActivity={() => navigate(APP_PATHS.activity)}
         />}
-        {tab === "activity" && <Activity ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} />}
-        {tab === "people" && <People
+        {route.tab === "activity" && <Activity
+          ledgerId={ledger.ledgerId}
+          displayCurrency={displayCurrency}
+          fxSnapshot={fxRates.data}
+          search={route.search}
+          onSearchChange={(search) => navigate(`${APP_PATHS.activity}${search}`, { replace: true, preserveScroll: true })}
+        />}
+        {route.tab === "people" && <People
           ledgerId={ledger.ledgerId}
           displayCurrency={displayCurrency}
           fxSnapshot={fxRates.data}
@@ -168,31 +211,33 @@ export function App() {
           onForgiveDebt={(person, direction) =>
             openQuickAdd("debt_forgiveness", "", person.id, direction)}
         />}
-        {tab === "planning" && <Planning ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} />}
-        {tab === "categories" && <Categories ledgerId={ledger.ledgerId} onEditAccount={setEditingAccount} />}
-        {tab === "more" && <More
+        {route.tab === "planning" && <Planning ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} />}
+        {route.tab === "categories" && <Categories ledgerId={ledger.ledgerId} onEditAccount={setEditingAccount} />}
+        {route.tab === "more" && <More
           userName={user.name}
           userEmail={user.email}
           displayCurrency={displayCurrency}
           onChangeDisplayCurrency={changeDisplayCurrency}
           fxSnapshot={fxRates.data}
           onAddAccount={() => setAccountFormOpen(true)}
-          onOpenPlanning={() => setTab("planning")}
-          onOpenPeople={() => setTab("people")}
-          onOpenCategories={() => setTab("categories")}
+          onOpenPlanning={() => navigate(APP_PATHS.planning)}
+          onOpenPeople={() => navigate(APP_PATHS.people)}
+          onOpenCategories={() => navigate(APP_PATHS.categories)}
           isAdmin={meQuery.data?.isAdmin ?? false}
-          onOpenAdmin={() => setTab("admin")}
-          onSignOut={() => signOut.mutate()}
+          onOpenAdmin={() => navigate("/admin")}
+          onSignOut={() => signOut.mutate(undefined, {
+            onSuccess: () => navigate("/", { replace: true }),
+          })}
           error={signOut.error instanceof Error ? signOut.error.message : ""}
         />}
       </main>
       <nav className="bottom-nav" aria-label="Primary navigation">
         <div className="nav-brand"><BrandMark compact /><span>Legi</span></div>
-        <button className={tab === "home" ? "active" : ""} onClick={() => { setTab("home"); setHistoryAccount(null); }}><House /><span>Overview</span></button>
-        <button className={tab === "activity" ? "active" : ""} onClick={() => setTab("activity")}><ChartNoAxesColumnIncreasing /><span>Activity</span></button>
+        <button className={["home", "account-history"].includes(route.tab) ? "active" : ""} onClick={() => navigate(APP_PATHS.home)}><House /><span>Overview</span></button>
+        <button className={route.tab === "activity" ? "active" : ""} onClick={() => navigate(APP_PATHS.activity)}><ChartNoAxesColumnIncreasing /><span>Activity</span></button>
         <button className="add-button" aria-label="Add transaction" onClick={() => openQuickAdd("expense")}><Plus /></button>
-        <button className={tab === "planning" ? "active" : ""} onClick={() => setTab("planning")}><CalendarClock /><span>Plan</span></button>
-        <button className={["more", "people", "categories"].includes(tab) ? "active" : ""} onClick={() => setTab("more")}><CircleUserRound /><span>Settings</span></button>
+        <button className={route.tab === "planning" ? "active" : ""} onClick={() => navigate(APP_PATHS.planning)}><CalendarClock /><span>Plan</span></button>
+        <button className={["more", "people", "categories"].includes(route.tab) ? "active" : ""} onClick={() => navigate(APP_PATHS.more)}><CircleUserRound /><span>Settings</span></button>
       </nav>
       {quickOpen && <QuickAdd
         ledgerId={ledger.ledgerId}
