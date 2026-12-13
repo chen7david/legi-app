@@ -1,5 +1,26 @@
 import type { Account, Transaction } from "../app/api";
 
+const KIND_LABELS: Record<string, string> = {
+  expense: "Expense",
+  income: "Income",
+  transfer: "Transfer",
+  lend: "Lent",
+  borrow: "Borrowed",
+  repayment_in: "Repayment received",
+  repayment_out: "Repayment sent",
+  debt_forgiveness: "Debt forgiven",
+  card_payment: "Card payment",
+  opening_balance: "Opening balance",
+  adjustment: "Adjustment",
+  exchange: "Currency exchange",
+  reversal: "Reversal",
+  other: "Other",
+};
+
+export function transactionKindLabel(kind: string): string {
+  return KIND_LABELS[kind] ?? kind.replaceAll("_", " ");
+}
+
 export function transactionFlowLabel(
   transaction: Transaction,
   accounts: readonly Account[],

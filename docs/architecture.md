@@ -54,6 +54,29 @@ Rules:
 - FX snapshots use a one-hour stale time.
 - Mutations do not retry automatically; users can retry after reviewing the error.
 
+## Browser routing and filter state
+
+The web client uses the browser History API so page state survives refresh, deep links, and browser back/forward navigation. Canonical paths are:
+
+```text
+/overview
+/activity
+/accounts/:accountId/history
+/plan
+/people
+/categories
+/settings
+/admin
+```
+
+Cloudflare Assets uses SPA fallback for these paths. Activity filters are the source of truth for shareable ledger views and use canonical query parameters:
+
+```text
+/activity?q=rent&kind=expense&account=<accountId>&from=2026-12-01&to=2026-12-31&status=active
+```
+
+Filter changes replace the current history entry so typing does not pollute back navigation. Shared links restore the controls and matching rows exactly.
+
 ## Performance
 
 Feature decomposition improves maintainability and AI-assisted development. Runtime improvements come separately from route-level lazy loading, query prefetching, and cache tuning.
