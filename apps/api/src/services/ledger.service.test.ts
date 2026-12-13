@@ -237,4 +237,26 @@ describe("LedgerService quick transactions", () => {
     expect(repository.created[0]?.dueOn).toBe("2027-04-01");
     expect(repository.created[0]?.loanInterestBps).toBe(500);
   });
+
+  it("records forgiven debt against the person and a dedicated category", async () => {
+    const repository = makeRepository();
+    const service = createLedgerService(repository);
+
+    await service.createQuickTransaction({
+      kind: "debt_forgiveness",
+      occurredOn: "2027-01-01",
+      description: "Forgave balance",
+      amountMinor: 2_500,
+      currency: "CAD",
+      personId: "person",
+      receivableAccountId: "receivable",
+      payableAccountId: "payable",
+      forgivenessDirection: "owed_to_me",
+    }, "test-user");
+
+    expect(repository.created[0]?.postings).toEqual([
+      { accountId: "cad-expense", amountMinor: 2_500, currency: "CAD" },
+      { accountId: "receivable", amountMinor: -2_500, currency: "CAD" },
+    ]);
+  });
 });

@@ -8,6 +8,7 @@ import {
   personCreateSchema,
   quickTransactionSchema,
   recurringPaymentCreateSchema,
+  reverseTransactionSchema,
   transactionCreateSchema,
 } from "@legi/shared";
 import { createLedgerController } from "../controllers/ledger.controller";
@@ -79,8 +80,8 @@ export function createLedgerRoutes(controller: LedgerController): Hono {
   });
   routes.post("/transactions", zValidator("json", transactionCreateSchema, validationError), async (context) =>
     context.json(await controller.createTransaction(context.req.valid("json")), 201));
-  routes.post("/transactions/:id/reverse", async (context) =>
-    context.json(await controller.reverseTransaction(context.req.param("id")), 201));
+  routes.post("/transactions/:id/reverse", zValidator("json", reverseTransactionSchema, validationError), async (context) =>
+    context.json(await controller.reverseTransaction(context.req.param("id"), context.req.valid("json").notes), 201));
   routes.post("/transactions/quick", zValidator("json", quickTransactionSchema, validationError), async (context) => {
     const input = context.req.valid("json");
     const idempotencyKey = context.req.header("Idempotency-Key");
@@ -107,7 +108,7 @@ function validationError(
   return context.json({
     error: {
       code: "VALIDATION_ERROR",
-      message: "Request validation failed",
+      message: result.error?.issues[0]?.message ?? "Request validation failed",
       details: { issues: result.error?.issues ?? [] },
     },
   }, 400);

@@ -36,6 +36,8 @@ export function App() {
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickKind, setQuickKind] = useState<QuickKind>("expense");
   const [quickAccountId, setQuickAccountId] = useState("");
+  const [quickPersonId, setQuickPersonId] = useState("");
+  const [quickForgivenessDirection, setQuickForgivenessDirection] = useState<"owed_to_me" | "i_owe">("owed_to_me");
   const [accountFormOpen, setAccountFormOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [historyAccount, setHistoryAccount] = useState<Account | null>(null);
@@ -73,9 +75,16 @@ export function App() {
     localStorage.setItem(`legi-display-currency:${ledger.ledgerId}`, currency);
   }
 
-  function openQuickAdd(kind: QuickKind, accountId = ""): void {
+  function openQuickAdd(
+    kind: QuickKind,
+    accountId = "",
+    personId = "",
+    forgivenessDirection: "owed_to_me" | "i_owe" = "owed_to_me",
+  ): void {
     setQuickKind(kind);
     setQuickAccountId(accountId);
+    setQuickPersonId(personId);
+    setQuickForgivenessDirection(forgivenessDirection);
     setQuickOpen(true);
   }
 
@@ -150,7 +159,15 @@ export function App() {
           onViewActivity={() => setTab("activity")}
         />}
         {tab === "activity" && <Activity ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} />}
-        {tab === "people" && <People ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} />}
+        {tab === "people" && <People
+          ledgerId={ledger.ledgerId}
+          displayCurrency={displayCurrency}
+          fxSnapshot={fxRates.data}
+          onRecordRepayment={(person, direction) =>
+            openQuickAdd(direction === "owed_to_me" ? "repayment_in" : "repayment_out", "", person.id)}
+          onForgiveDebt={(person, direction) =>
+            openQuickAdd("debt_forgiveness", "", person.id, direction)}
+        />}
         {tab === "planning" && <Planning ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} />}
         {tab === "categories" && <Categories ledgerId={ledger.ledgerId} onEditAccount={setEditingAccount} />}
         {tab === "more" && <More
@@ -177,7 +194,16 @@ export function App() {
         <button className={tab === "planning" ? "active" : ""} onClick={() => setTab("planning")}><CalendarClock /><span>Plan</span></button>
         <button className={["more", "people", "categories"].includes(tab) ? "active" : ""} onClick={() => setTab("more")}><CircleUserRound /><span>Settings</span></button>
       </nav>
-      {quickOpen && <QuickAdd ledgerId={ledger.ledgerId} displayCurrency={displayCurrency} fxSnapshot={fxRates.data} initialKind={quickKind} initialAccountId={quickAccountId} onClose={() => setQuickOpen(false)} />}
+      {quickOpen && <QuickAdd
+        ledgerId={ledger.ledgerId}
+        displayCurrency={displayCurrency}
+        fxSnapshot={fxRates.data}
+        initialKind={quickKind}
+        initialAccountId={quickAccountId}
+        initialPersonId={quickPersonId}
+        initialForgivenessDirection={quickForgivenessDirection}
+        onClose={() => setQuickOpen(false)}
+      />}
       {accountFormOpen && <CreateAccountSheet ledgerId={ledger.ledgerId} onClose={() => setAccountFormOpen(false)} />}
       {editingAccount && <EditAccountSheet ledgerId={ledger.ledgerId} account={editingAccount} onClose={() => setEditingAccount(null)} />}
     </div>
