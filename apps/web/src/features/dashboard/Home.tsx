@@ -1,6 +1,7 @@
 import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, Clock3, EllipsisVertical, Pencil, Plus, ShieldCheck, Users, WalletCards } from "lucide-react";
 import type { Dashboard } from "../../app/api";
 import { MoneyValue, RateStatus } from "../../components/money";
+import { TransactionIcon } from "../../components/transaction-icon";
 import type { FxRateSnapshot } from "../../lib/currency";
 import {
   accountNetWorth,
@@ -8,7 +9,7 @@ import {
   peopleTotals,
   transactionDisplayAmount,
 } from "../../lib/currency";
-import { transactionFlowLabel } from "../../lib/transactions";
+import { transactionFlowLabel, transactionKindLabel } from "../../lib/transactions";
 
 export function Home({
   userName,
@@ -127,10 +128,10 @@ export function Home({
           const amount = transactionDisplayAmount(transaction);
           return (
             <div className="list-row" key={transaction.id}>
-              <span className="icon-disc activity-icon"><ArrowRight /></span>
+              <TransactionIcon kind={transaction.kind} />
               <span className="row-name">
                 <b>{transaction.description}</b>
-                <small>{transaction.occurredOn} · {transaction.kind.replaceAll("_", " ")}</small>
+                <small>{transaction.occurredOn} · {transactionKindLabel(transaction.kind)}</small>
                 <span className="transaction-route">{transactionFlowLabel(transaction, accounts)}</span>
               </span>
               {amount && <MoneyValue

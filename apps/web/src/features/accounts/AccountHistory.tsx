@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { ArrowDownLeft, ArrowLeft, ArrowUpRight, RotateCcw } from "lucide-react";
-import type { Account, Transaction } from "../../app/api";
+import { ArrowLeft, RotateCcw } from "lucide-react";
+import type { Transaction } from "../../app/api";
 import { MoneyValue } from "../../components/money";
+import { TransactionIcon } from "../../components/transaction-icon";
 import type { FxRateSnapshot } from "../../lib/currency";
 import { formatMoney } from "../../lib/currency";
 import { transactionFlowLabel } from "../../lib/transactions";
@@ -11,13 +12,13 @@ import { ReverseTransactionSheet } from "../activity/ReverseTransactionSheet";
 
 export function AccountHistory({
   ledgerId,
-  account,
+  accountId,
   displayCurrency,
   fxSnapshot,
   onBack,
 }: {
   ledgerId: string;
-  account: Account;
+  accountId: string;
   displayCurrency: string;
   fxSnapshot?: FxRateSnapshot | undefined;
   onBack: () => void;
@@ -27,8 +28,9 @@ export function AccountHistory({
   const [reverseTarget, setReverseTarget] = useState<Transaction | null>(null);
   const rates = fxSnapshot?.rates ?? {};
   const allAccounts = accounts.data ?? [];
-  const currentAccount = allAccounts.find((item) => item.id === account.id) ?? account;
+  const currentAccount = allAccounts.find((item) => item.id === accountId) ?? null;
   const entries = useMemo(() => {
+    if (!currentAccount) return [];
     const oldestFirst = [...(transactions.data ?? [])]
       .filter((transaction) => transaction.postings.some((posting) => posting.accountId === currentAccount.id))
       .reverse();
@@ -43,7 +45,19 @@ export function AccountHistory({
         runningMinor: running,
       };
     }).reverse();
-  }, [currentAccount.id, currentAccount.type, transactions.data]);
+  }, [currentAccount, transactions.data]);
+
+  if (accounts.isLoading) {
+    return <section className="screen"><div className="skeleton" /></section>;
+  }
+  if (!currentAccount) {
+    return (
+      <section className="screen">
+        <button className="back-button" onClick={onBack}><ArrowLeft /> Back to overview</button>
+        <p className="form-error" role="alert">This account could not be found. It may have been removed.</p>
+      </section>
+    );
+  }
 
   return (
     <section className="screen account-history-screen">
@@ -59,15 +73,19 @@ export function AccountHistory({
         {entries.map(({ transaction, impactMinor, runningMinor }) => (
           <article className="history-entry" key={transaction.id}>
             <div className="list-row account-history-row">
-              <span className={`icon-disc ${impactMinor >= 0 ? "history-in" : "history-out"}`}>
-                {impactMinor >= 0 ? <ArrowDownLeft /> : <ArrowUpRight />}
-              </span>
+              <TransactionIcon kind={transaction.kind} />
               <span className="row-name">
                 <b>{transaction.description}</b>
                 <small>{transaction.occurredOn} · {transactionFlowLabel(transaction, allAccounts)}</small>
                 <span className="history-running">Balance {formatMoney(runningMinor, currentAccount.currency)}</span>
               </span>
-              <MoneyValue amountMinor={impactMinor} currency={currentAccount.currency} displayCurrency={displayCurrency} rates={rates} />
+              <MoneyValue
+                amountMinor={impactMinor}
+                currency={currentAccount.currency}
+                displayCurrency={displayCurrency}
+                rates={rates}
+                className={impactMinor < 0 ? "money-negative" : ""}
+              />
               {!transaction.reversesTransactionId && !transaction.reversedByTransactionId && (
                 <button
                   className="reverse-button"
