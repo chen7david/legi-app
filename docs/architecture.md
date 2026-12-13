@@ -32,6 +32,7 @@ Rules:
 - Components do not call the HTTP client directly; they consume feature hooks.
 - Feature hooks own query functions, query keys, mutations, cache invalidation, and toast outcomes.
 - Feature components may use shared components but should not import another feature's internals.
+- Kebab action menus use the shared `ActionMenu` component so outside-click, Escape, viewport positioning, focus return, and action-selection dismissal stay consistent.
 - Pure calculations belong in `lib` and require focused unit tests.
 - Field validation stays inline. Toasts communicate completed operations or server failures.
 - Financial mutations wait for server confirmation; optimistic balance updates are avoided.

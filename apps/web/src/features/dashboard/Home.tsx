@@ -1,5 +1,6 @@
-import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, Clock3, EllipsisVertical, Pencil, Plus, ShieldCheck, Users, WalletCards } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, Clock3, Pencil, Plus, ShieldCheck, Users, WalletCards } from "lucide-react";
 import type { Dashboard } from "../../app/api";
+import { ActionMenu } from "../../components/action-menu";
 import { MoneyValue, RateStatus } from "../../components/money";
 import { TransactionIcon } from "../../components/transaction-icon";
 import type { FxRateSnapshot } from "../../lib/currency";
@@ -105,13 +106,22 @@ export function Home({
                 className={`account-balance ${account.balanceMinor < 0 ? "money-negative" : ""}`}
               />
             </button>
-            <details className="account-actions">
-              <summary className="account-edit-button" aria-label={`Actions for ${account.name}`}><EllipsisVertical /></summary>
-              <div className="account-actions-menu">
-                <button onClick={() => onViewAccountHistory(account)}><Clock3 /> View history</button>
-                <button onClick={() => onEditAccount(account)}><Pencil /> Edit account</button>
-              </div>
-            </details>
+            <ActionMenu
+              className="account-action-menu"
+              label={`Actions for ${account.name}`}
+              items={[
+                {
+                  label: "View history",
+                  icon: <Clock3 />,
+                  onSelect: () => onViewAccountHistory(account),
+                },
+                {
+                  label: "Edit account",
+                  icon: <Pencil />,
+                  onSelect: () => onEditAccount(account),
+                },
+              ]}
+            />
           </div>
         ))}
         {!visibleAccounts.length && (
