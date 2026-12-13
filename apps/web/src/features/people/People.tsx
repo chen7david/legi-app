@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { HandCoins, HeartHandshake } from "lucide-react";
 import type { Person } from "../../app/api";
+import { ActionMenu } from "../../components/action-menu";
 import { MoneyValue } from "../../components/money";
 import type { FxRateSnapshot } from "../../lib/currency";
 import { CreatePersonSheet } from "./CreatePersonSheet";
@@ -36,10 +37,22 @@ export function People({
               <span className="row-name"><b>{person.displayName}</b><small>{balance >= 0 ? "Owes you" : "You owe"}</small></span>
               <MoneyValue amountMinor={balance} currency={person.currency} displayCurrency={displayCurrency} rates={rates} />
               {balance !== 0 && (
-                <span className="person-actions">
-                  <button onClick={() => onRecordRepayment(person, direction)}><HandCoins /> Repay</button>
-                  <button onClick={() => onForgiveDebt(person, direction)}><HeartHandshake /> Forgive</button>
-                </span>
+                <ActionMenu
+                  className="person-action-menu"
+                  label={`Actions for ${person.displayName}`}
+                  items={[
+                    {
+                      label: "Record repayment",
+                      icon: <HandCoins />,
+                      onSelect: () => onRecordRepayment(person, direction),
+                    },
+                    {
+                      label: "Forgive debt",
+                      icon: <HeartHandshake />,
+                      onSelect: () => onForgiveDebt(person, direction),
+                    },
+                  ]}
+                />
               )}
             </div>
           );
