@@ -7,7 +7,10 @@ import type { FxRateSnapshot } from "../../lib/currency";
 import { convertMinor, formatMoney, majorToMinor } from "../../lib/currency";
 import { useAccounts } from "../accounts/hooks/use-accounts";
 import { usePeople } from "../people/hooks/use-people";
+import { LoanTermsFields, type LoanChargeType } from "./LoanTermsFields";
+import { useQuickAddAccountContext } from "./hooks/use-quick-add-account-context";
 import { useQuickTransaction } from "./hooks/use-quick-transaction";
+import { filterPeopleForAccountContext } from "./quick-add-account-context";
 import {
   accountOptions,
   defaultDescription,
@@ -51,7 +54,7 @@ export function QuickAdd({
   const [personId, setPersonId] = useState(initialPersonId);
   const [forgivenessDirection, setForgivenessDirection] = useState<"owed_to_me" | "i_owe">(initialForgivenessDirection);
   const [loanDueOn, setLoanDueOn] = useState("");
-  const [loanChargeType, setLoanChargeType] = useState<"none" | "interest" | "flat">("none");
+  const [loanChargeType, setLoanChargeType] = useState<LoanChargeType>("none");
   const [loanInterestRate, setLoanInterestRate] = useState("");
   const [loanFee, setLoanFee] = useState("");
   const [error, setError] = useState("");
@@ -60,13 +63,14 @@ export function QuickAdd({
   const peopleQuery = usePeople(ledgerId, usesPerson);
   const quickTransaction = useQuickTransaction(ledgerId);
   const accounts = accountsQuery.data ?? [];
+  const contextAccount = accounts.find((account) => account.id === initialAccountId);
   const assetAccounts = accountOptions(accounts, ["asset"])
     .filter((account) => !["Receivables", "Currency Exchange"].includes(account.name));
   const fundingAccounts = accountOptions(accounts, ["asset", "liability"])
     .filter((account) => !["Receivables", "Payables", "Currency Exchange"].includes(account.name));
   const allExpenseAccounts = accountOptions(accounts, ["expense"]);
   const allIncomeAccounts = accountOptions(accounts, ["income"]);
-  const people = peopleQuery.data ?? [];
+  const people = filterPeopleForAccountContext(peopleQuery.data ?? [], contextAccount);
   const selectedPerson = people.find((person) => person.id === personId);
   const personAssetAccounts = selectedPerson
     ? assetAccounts.filter((account) => account.currency === selectedPerson.currency)
@@ -74,10 +78,20 @@ export function QuickAdd({
   const personFundingAccounts = selectedPerson
     ? fundingAccounts.filter((account) => account.currency === selectedPerson.currency)
     : fundingAccounts;
-  const defaultFunding = personFundingAccounts.find((account) => account.name === "Chequing") ?? personAssetAccounts[0];
-  const selectedFundingId = fromAccountId || defaultFunding?.id || "";
-  const defaultDestination = personAssetAccounts.find((account) => account.name === "Chequing") ?? personAssetAccounts[0];
-  const selectedDestinationId = toAccountId || defaultDestination?.id || "";
+  const { selectedFundingId, selectedDestinationId, contextUnavailable, changeKind } = useQuickAddAccountContext({
+    kind,
+    contextAccount,
+    fromAccountId,
+    toAccountId,
+    fundingAccounts,
+    assetAccounts,
+    personAssetAccounts,
+    personFundingAccounts,
+    onKindChange: setKind,
+    onFromAccountChange: setFromAccountId,
+    onToAccountChange: setToAccountId,
+    onClearError: () => setError(""),
+  });
   const rates = fxSnapshot?.rates ?? {};
 
   const sourcePreview = accounts.find((item) => item.id === selectedFundingId);
@@ -107,7 +121,6 @@ export function QuickAdd({
         fxSnapshot?.base ?? displayCurrency,
       )
     : null;
-
   async function save(): Promise<void> {
     const parsedAmount = Number(amount);
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
@@ -258,7 +271,7 @@ export function QuickAdd({
         {quickKinds.includes(kind) ? (
           <div className="segments" aria-label="Transaction type">
             {quickKinds.map((item) => (
-              <button key={item} className={kind === item ? "active" : ""} onClick={() => { setKind(item); setError(""); }}>
+              <button key={item} className={kind === item ? "active" : ""} disabled={accountsQuery.isLoading} onClick={() => changeKind(item)}>
                 {labelForKind(item)}
               </button>
             ))}
@@ -266,6 +279,7 @@ export function QuickAdd({
         ) : (
           <div className="contextual-entry"><HandCoins /><span>{kind === "debt_forgiveness" ? "Forgiveness entry" : "Person repayment"}</span></div>
         )}
+        {contextUnavailable && <p className="field-hint">{contextAccount?.name} cannot be used for {labelForKind(kind).toLowerCase()}. Choose a compatible account.</p>}
         <CurrencyAmountInput
           currency={amountCurrency ?? "USD"}
           value={amount}
@@ -341,22 +355,17 @@ export function QuickAdd({
             )}
           </>}
         </>}
-        {kind === "lend" && (
-          <section className="loan-terms">
-            <div className="loan-terms-heading"><p className="eyebrow">Return terms</p><h3>When should it come back?</h3></div>
-            <label className="text-field"><span>Expected return date</span><input type="date" min={new Date().toISOString().slice(0, 10)} value={loanDueOn} onChange={(event) => setLoanDueOn(event.target.value)} /></label>
-            <label className="text-field"><span>Agreed charge</span>
-              <select className="select-field" value={loanChargeType} onChange={(event) => setLoanChargeType(event.target.value as typeof loanChargeType)}>
-                <option value="none">No interest or fee</option>
-                <option value="interest">Interest percentage</option>
-                <option value="flat">Flat fee</option>
-              </select>
-            </label>
-            {loanChargeType === "interest" && <label className="text-field"><span>Interest for this loan (%)</span><input inputMode="decimal" value={loanInterestRate} onChange={(event) => setLoanInterestRate(event.target.value.replace(/[^0-9.]/g, ""))} placeholder="5.00" /></label>}
-            {loanChargeType === "flat" && <CurrencyAmountInput currency={sourcePreview?.currency ?? "USD"} value={loanFee} onChange={setLoanFee} label="Flat fee" />}
-            <p className="helper-text">These terms are attached to the loan for reference. The cash movement records the principal you lend now.</p>
-          </section>
-        )}
+        {kind === "lend" && <LoanTermsFields
+          dueOn={loanDueOn}
+          chargeType={loanChargeType}
+          interestRate={loanInterestRate}
+          fee={loanFee}
+          currency={sourcePreview?.currency ?? "USD"}
+          onDueOnChange={setLoanDueOn}
+          onChargeTypeChange={setLoanChargeType}
+          onInterestRateChange={setLoanInterestRate}
+          onFeeChange={setLoanFee}
+        />}
         <label className="text-field">
           <span>{descriptionLabel(kind)}</span>
           <input
