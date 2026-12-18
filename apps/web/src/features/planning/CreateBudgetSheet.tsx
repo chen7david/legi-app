@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { CurrencyAmountInput } from "../../components/currency-amount-input";
+import { useDialog } from "../../hooks/use-dialog";
 import { majorToMinor } from "../../lib/currency";
+import { localISODate } from "../../lib/dates";
 import { useAccounts } from "../accounts/hooks/use-accounts";
-import { localISODate, useCreateBudget } from "./hooks/use-planning";
+import { useCreateBudget } from "./hooks/use-planning";
 
 export function CreateBudgetSheet({ ledgerId, onClose }: { ledgerId: string; onClose: () => void }) {
   const accountsQuery = useAccounts(ledgerId);
   const createBudget = useCreateBudget(ledgerId);
+  const dialogRef = useDialog<HTMLElement>(onClose);
   const [categoryAccountId, setCategoryAccountId] = useState("");
   const [amount, setAmount] = useState("");
   const [startsOn, setStartsOn] = useState(localISODate());
@@ -22,7 +25,7 @@ export function CreateBudgetSheet({ ledgerId, onClose }: { ledgerId: string; onC
     ?? categories.find((account) => account.name === "Groceries")
     ?? categories[0];
 
-  async function save(): Promise<void> {
+  function save(): void {
     if (!selected) {
       setError("Add an expense category first.");
       return;
@@ -33,22 +36,17 @@ export function CreateBudgetSheet({ ledgerId, onClose }: { ledgerId: string; onC
       return;
     }
     setError("");
-    try {
-      await createBudget.mutateAsync({
-        categoryAccountId: selected.id,
-        amountMinor,
-        currency: selected.currency,
-        startsOn,
-      });
-      onClose();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to add budget.");
-    }
+    createBudget.mutate({
+      categoryAccountId: selected.id,
+      amountMinor,
+      currency: selected.currency,
+      startsOn,
+    }, { onSuccess: onClose });
   }
 
   return (
     <div className="sheet-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="quick-sheet planning-sheet" role="dialog" aria-modal="true" aria-labelledby="budget-title">
+      <section ref={dialogRef} className="quick-sheet planning-sheet" role="dialog" aria-modal="true" aria-labelledby="budget-title">
         <header><div><p className="eyebrow">Monthly guardrail</p><h2 id="budget-title">Add a budget</h2></div><button className="icon-button" aria-label="Close" onClick={onClose}><X /></button></header>
         <label className="text-field"><span>Category</span>
           <select className="select-field" value={selected?.id ?? ""} onChange={(event) => setCategoryAccountId(event.target.value)}>
@@ -66,7 +64,7 @@ export function CreateBudgetSheet({ ledgerId, onClose }: { ledgerId: string; onC
         <p className="helper-text">Spending already recorded in this category is included immediately. The limit repeats monthly.</p>
         {accountsQuery.error && <p className="form-error" role="alert">Could not load categories: {accountsQuery.error.message}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="save-button" disabled={createBudget.isPending || accountsQuery.isLoading} onClick={() => void save()}>
+        <button className="save-button" disabled={createBudget.isPending || accountsQuery.isLoading} onClick={save}>
           {createBudget.isPending ? "Saving…" : "Add monthly budget"}
         </button>
       </section>

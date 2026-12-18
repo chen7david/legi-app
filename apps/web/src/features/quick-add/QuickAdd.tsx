@@ -1,19 +1,19 @@
 import { useState } from "react";
-import { ArrowRight, ArrowUpFromLine, HandCoins, Landmark, X } from "lucide-react";
-import type { QuickTransactionInput } from "@legi/shared";
+import { ArrowUpFromLine, HandCoins, Landmark, X } from "lucide-react";
 import { CurrencyAmountInput } from "../../components/currency-amount-input";
-import { CurrencyBadge, TransferRate } from "../../components/money";
+import { useDialog } from "../../hooks/use-dialog";
 import type { FxRateSnapshot } from "../../lib/currency";
-import { convertMinor, formatMoney, majorToMinor } from "../../lib/currency";
+import { convertMinor, majorToMinor } from "../../lib/currency";
 import { useAccounts } from "../accounts/hooks/use-accounts";
 import { usePeople } from "../people/hooks/use-people";
 import { LoanTermsFields, type LoanChargeType } from "./LoanTermsFields";
+import { TransferFields } from "./TransferFields";
+import { buildQuickTransaction, quickAddSaveLabel } from "./build-quick-transaction";
 import { useQuickAddAccountContext } from "./hooks/use-quick-add-account-context";
 import { useQuickTransaction } from "./hooks/use-quick-transaction";
 import { filterPeopleForAccountContext } from "./quick-add-account-context";
 import {
   accountOptions,
-  defaultDescription,
   descriptionLabel,
   descriptionPlaceholder,
   labelForKind,
@@ -62,6 +62,7 @@ export function QuickAdd({
   const usesPerson = ["lend", "borrow", "repayment_in", "repayment_out", "debt_forgiveness"].includes(kind);
   const peopleQuery = usePeople(ledgerId, usesPerson);
   const quickTransaction = useQuickTransaction(ledgerId);
+  const dialogRef = useDialog<HTMLElement>(onClose);
   const accounts = accountsQuery.data ?? [];
   const contextAccount = accounts.find((account) => account.id === initialAccountId);
   const assetAccounts = accountOptions(accounts, ["asset"])
@@ -96,6 +97,7 @@ export function QuickAdd({
 
   const sourcePreview = accounts.find((item) => item.id === selectedFundingId);
   const destinationPreview = accounts.find((item) => item.id === selectedDestinationId);
+  const isCardPayment = kind === "transfer" && destinationPreview?.type === "liability";
   const amountCurrency = kind === "debt_forgiveness"
     ? selectedPerson?.currency
     : kind === "income" || kind === "borrow" || kind === "repayment_in"
@@ -121,149 +123,36 @@ export function QuickAdd({
         fxSnapshot?.base ?? displayCurrency,
       )
     : null;
-  async function save(): Promise<void> {
-    const parsedAmount = Number(amount);
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      setError("Enter a valid amount greater than zero.");
-      return;
-    }
-    if (!navigator.onLine) {
-      setError("You need to be online to save in this phase.");
-      return;
-    }
-
-    const person = people.find((item) => item.id === personId);
-    const sourceAccount = accounts.find((item) => item.id === selectedFundingId);
-    const destinationAccount = accounts.find((item) => item.id === selectedDestinationId);
-    const currency = kind === "debt_forgiveness"
-      ? person?.currency
-      : kind === "income" || kind === "borrow" || kind === "repayment_in"
-        ? destinationAccount?.currency
-        : sourceAccount?.currency;
-    const currencyAccount = currency ? { currency } : undefined;
-    if (!currencyAccount) {
-      setError("Add or choose an account first.");
-      return;
-    }
-    const amountMinor = majorToMinor(parsedAmount, currencyAccount.currency);
-    if (amountMinor === null || amountMinor <= 0) {
-      setError(`Enter a valid amount in ${currencyAccount.currency}.`);
-      return;
-    }
-
-    const input: QuickTransactionInput = {
+  function save(): void {
+    const result = buildQuickTransaction({
       kind,
-      occurredOn: new Date().toISOString().slice(0, 10),
-      description: description.trim() || `${defaultDescription(kind)}${person ? ` — ${person.displayName}` : ""}`,
-      amountMinor,
-      currency: currencyAccount.currency,
-    };
-
-    if (kind === "expense") {
-      if (!selectedFundingId) {
-        setError("Choose the account you paid from.");
-        return;
-      }
-      if (selectedCategoryId) input.expenseAccountId = selectedCategoryId;
-      input.fromAccountId = selectedFundingId;
-    } else if (kind === "income") {
-      if (!selectedDestinationId) {
-        setError("Choose where the income landed.");
-        return;
-      }
-      if (selectedIncomeId) input.incomeAccountId = selectedIncomeId;
-      input.toAccountId = selectedDestinationId;
-    } else if (kind === "transfer") {
-      if (!selectedFundingId || !selectedDestinationId || selectedFundingId === selectedDestinationId) {
-        setError("Choose two different accounts for the transfer.");
-        return;
-      }
-      if (sourceAccount?.currency !== destinationAccount?.currency) {
-        if (convertedPreview === null) {
-          setError("An exchange rate is required to save this transfer.");
-          return;
-        }
-        input.destinationAmountMinor = convertedPreview;
-      }
-      input.fromAccountId = selectedFundingId;
-      input.toAccountId = selectedDestinationId;
-    } else {
-      if (!person) {
-        setError("Choose a person.");
-        return;
-      }
-      input.personId = person.id;
-      if (kind === "lend") {
-        input.fromAccountId = selectedFundingId;
-        input.receivableAccountId = person.receivableAccountId;
-        if (loanDueOn) input.dueOn = loanDueOn;
-        if (loanChargeType === "interest") {
-          const rate = Number(loanInterestRate);
-          if (!Number.isFinite(rate) || rate <= 0) {
-            setError("Enter a valid interest percentage.");
-            return;
-          }
-          input.loanInterestBps = Math.round(rate * 100);
-        }
-        if (loanChargeType === "flat") {
-          const feeMinor = sourceAccount
-            ? majorToMinor(Number(loanFee), sourceAccount.currency)
-            : null;
-          if (feeMinor === null || feeMinor <= 0) {
-            setError("Enter a valid flat fee.");
-            return;
-          }
-          input.loanFeeMinor = feeMinor;
-        }
-      } else if (kind === "borrow") {
-        input.toAccountId = selectedDestinationId;
-        input.payableAccountId = person.payableAccountId;
-      } else if (kind === "repayment_in") {
-        if (!selectedDestinationId) {
-          setError("Choose where the repayment was deposited.");
-          return;
-        }
-        if (amountMinor > person.owedToYouMinor) {
-          setError("Repayment cannot exceed the amount this person owes you.");
-          return;
-        }
-        input.toAccountId = selectedDestinationId;
-        input.receivableAccountId = person.receivableAccountId;
-      } else if (kind === "repayment_out") {
-        if (!selectedFundingId) {
-          setError("Choose the account used for repayment.");
-          return;
-        }
-        if (amountMinor > person.youOweMinor) {
-          setError("Repayment cannot exceed the amount you owe this person.");
-          return;
-        }
-        input.fromAccountId = selectedFundingId;
-        input.payableAccountId = person.payableAccountId;
-      } else {
-        const outstanding = forgivenessDirection === "owed_to_me" ? person.owedToYouMinor : person.youOweMinor;
-        if (amountMinor > outstanding) {
-          setError("Forgiveness cannot exceed the outstanding balance.");
-          return;
-        }
-        input.forgivenessDirection = forgivenessDirection;
-        input.receivableAccountId = person.receivableAccountId;
-        input.payableAccountId = person.payableAccountId;
-      }
+      amount,
+      description,
+      accounts,
+      people,
+      selectedFundingId,
+      selectedDestinationId,
+      selectedCategoryId,
+      selectedIncomeId,
+      personId,
+      forgivenessDirection,
+      loanDueOn,
+      loanChargeType,
+      loanInterestRate,
+      loanFee,
+      convertedPreview,
+    });
+    if ("error" in result) {
+      setError(result.error);
+      return;
     }
-
     setError("");
-    try {
-      await quickTransaction.mutateAsync(input);
-      onClose();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to save.");
-    }
+    quickTransaction.mutate(result.input, { onSuccess: onClose });
   }
 
   return (
     <div className="sheet-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="quick-sheet" role="dialog" aria-modal="true" aria-labelledby="quick-title">
+      <section ref={dialogRef} className="quick-sheet" role="dialog" aria-modal="true" aria-labelledby="quick-title">
         <header>
           <div><p className="eyebrow">New entry</p><h2 id="quick-title">{titleForKind(kind)}</h2></div>
           <button className="icon-button" aria-label="Close" onClick={onClose}><X /></button>
@@ -308,22 +197,21 @@ export function QuickAdd({
           <AccountSelect label="Income category" value={selectedIncomeId} accounts={incomeAccounts} onChange={setIncomeAccountId} placeholder="Choose an income category" />
           {!incomeAccounts.length && destinationPreview && <p className="field-hint">Other Income ({destinationPreview.currency}) will be created automatically.</p>}
         </>}
-        {kind === "transfer" && <>
-          <div className="transfer-panels">
-            <div><span>From</span><AccountSelect label="" value={selectedFundingId} accounts={assetAccounts} onChange={setFromAccountId} hideLabel />{sourcePreview && <AccountBalanceHint account={sourcePreview} compact />}</div>
-            <ArrowRight />
-            <div><span>To</span><AccountSelect label="" value={selectedDestinationId} accounts={assetAccounts} onChange={setToAccountId} hideLabel />{destinationPreview && <AccountBalanceHint account={destinationPreview} compact />}</div>
-          </div>
-          {sourcePreview && destinationPreview && (
-            <div className="transfer-preview">
-              <div><small>You send</small><strong>{previewMinor === null ? "—" : formatMoney(previewMinor, sourcePreview.currency)}</strong><CurrencyBadge currency={sourcePreview.currency} /></div>
-              <ArrowRight />
-              <div><small>Arrives as</small><strong>{convertedPreview === null ? "—" : formatMoney(convertedPreview, destinationPreview.currency)}</strong><CurrencyBadge currency={destinationPreview.currency} /></div>
-              {convertedPreview !== null && <TransferRate fromCurrency={sourcePreview.currency} toCurrency={destinationPreview.currency} rates={rates} baseCurrency={fxSnapshot?.base ?? displayCurrency} />}
-              <span className="transfer-source">Display estimate in {displayCurrency} · no fee calculated</span>
-            </div>
-          )}
-        </>}
+        {kind === "transfer" && <TransferFields
+          sourceAccounts={assetAccounts}
+          destinationAccounts={fundingAccounts}
+          fromAccountId={selectedFundingId}
+          toAccountId={selectedDestinationId}
+          source={sourcePreview}
+          destination={destinationPreview}
+          onFromAccountChange={setFromAccountId}
+          onToAccountChange={setToAccountId}
+          previewMinor={previewMinor}
+          convertedPreview={convertedPreview}
+          rates={rates}
+          baseCurrency={fxSnapshot?.base ?? displayCurrency}
+          displayCurrency={displayCurrency}
+        />}
         {usesPerson && <>
           <label className="text-field"><span>Person</span>
             <select className="select-field" value={personId} onChange={(event) => setPersonId(event.target.value)}>
@@ -377,20 +265,8 @@ export function QuickAdd({
         {accountsQuery.error && <p className="form-error" role="alert">Could not load accounts: {accountsQuery.error.message}</p>}
         {peopleQuery.error && <p className="form-error" role="alert">Could not load people: {peopleQuery.error.message}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="save-button" disabled={quickTransaction.isPending || accountsQuery.isLoading || (usesPerson && peopleQuery.isLoading)} onClick={() => void save()}>
-          {quickTransaction.isPending
-            ? "Saving…"
-            : kind === "transfer"
-              ? "Transfer money"
-              : kind === "income"
-                ? "Record income"
-                : kind === "expense"
-                  ? "Record payment"
-                  : kind === "repayment_in" || kind === "repayment_out"
-                    ? "Record repayment"
-                    : kind === "debt_forgiveness"
-                      ? "Forgive debt"
-                  : "Save"}
+        <button className="save-button" disabled={quickTransaction.isPending || accountsQuery.isLoading || (usesPerson && peopleQuery.isLoading)} onClick={save}>
+          {quickTransaction.isPending ? "Saving…" : quickAddSaveLabel(kind, isCardPayment)}
         </button>
       </section>
     </div>
