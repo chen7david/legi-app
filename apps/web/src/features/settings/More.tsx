@@ -16,7 +16,6 @@ export function More({
   isAdmin,
   onOpenAdmin,
   onSignOut,
-  error,
 }: {
   displayCurrency: string;
   userName: string;
@@ -30,7 +29,6 @@ export function More({
   isAdmin: boolean;
   onOpenAdmin: () => void;
   onSignOut: () => void;
-  error: string;
 }) {
   return (
     <section className="screen">
@@ -53,7 +51,6 @@ export function More({
         <div className="list-row simple-row"><span className="row-name"><b>Reports</b><small>Coming in the next release</small></span></div>
         <button className="list-row simple-row" onClick={onSignOut}><span className="row-name"><b>Sign out</b><small>End this session securely</small></span></button>
       </div>
-      {error && <p className="form-error" role="alert">{error}</p>}
       <p className="settings-footnote">Display conversions use cached reference rates and are never written to your ledger.</p>
     </section>
   );

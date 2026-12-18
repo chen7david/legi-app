@@ -1,4 +1,5 @@
-import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, Clock3, Pencil, Plus, ShieldCheck, Users, WalletCards } from "lucide-react";
+import { useState } from "react";
+import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, ChevronDown, ChevronUp, Pencil, Plus, ShieldCheck, Users, WalletCards } from "lucide-react";
 import type { Dashboard } from "../../app/api";
 import { ActionMenu } from "../../components/action-menu";
 import { MoneyValue, RateStatus } from "../../components/money";
@@ -11,6 +12,8 @@ import {
   transactionDisplayAmount,
 } from "../../lib/currency";
 import { transactionFlowLabel, transactionKindLabel } from "../../lib/transactions";
+
+const ACCOUNT_PREVIEW_LIMIT = 6;
 
 export function Home({
   userName,
@@ -41,6 +44,7 @@ export function Home({
   onViewAccountHistory: (account: Dashboard["accounts"][number]) => void;
   onViewActivity: () => void;
 }) {
+  const [showAllAccounts, setShowAllAccounts] = useState(false);
   if (loading) return <section className="screen"><div className="skeleton" /></section>;
   const rates = fxSnapshot?.rates ?? {};
   const accounts = data?.accounts ?? [];
@@ -52,6 +56,7 @@ export function Home({
     && account.archivedAt === null
     && !["Payables", "Receivables", "Currency Exchange"].includes(account.name),
   );
+  const shownAccounts = showAllAccounts ? visibleAccounts : visibleAccounts.slice(0, ACCOUNT_PREVIEW_LIMIT);
   const netWorth = accountNetWorth(accounts, displayCurrency, rates);
   const owedToYou = peopleTotals(people, "owedToYouMinor", displayCurrency, rates);
   const youOwe = peopleTotals(people, "youOweMinor", displayCurrency, rates);
@@ -71,7 +76,7 @@ export function Home({
             ? "Conversion unavailable"
             : `${formatMoney(netWorth.amountMinor, displayCurrency)} ${displayCurrency}`}
         </strong>
-        <div className="net-card-foot"><RateStatus snapshot={fxSnapshot} /><span className="net-spark" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /></span></div>
+        <div className="net-card-foot"><RateStatus snapshot={fxSnapshot} /></div>
       </article>
       {error && <p className="form-error" role="alert">Could not load your ledger: {error}</p>}
       <div className="summary-grid">
@@ -93,11 +98,11 @@ export function Home({
         </div>
       </div>
       <div className="account-list">
-        {visibleAccounts.slice(0, 6).map((account) => (
+        {shownAccounts.map((account) => (
           <div className="account-row" key={account.id}>
-            <button className="account-record-button" onClick={() => onRecordPaymentForAccount(account.id)}>
+            <button className="account-record-button" onClick={() => onViewAccountHistory(account)}>
               <span className="icon-disc account-icon">{account.name.slice(0, 1)}</span>
-              <span className="row-name"><b>{account.name}</b><small>Record a payment from this account</small></span>
+              <span className="row-name"><b>{account.name}</b><small>View history and running balance</small></span>
               <MoneyValue
                 amountMinor={account.balanceMinor}
                 currency={account.currency}
@@ -111,9 +116,9 @@ export function Home({
               label={`Actions for ${account.name}`}
               items={[
                 {
-                  label: "View history",
-                  icon: <Clock3 />,
-                  onSelect: () => onViewAccountHistory(account),
+                  label: "Record payment",
+                  icon: <ArrowUpFromLine />,
+                  onSelect: () => onRecordPaymentForAccount(account.id),
                 },
                 {
                   label: "Edit account",
@@ -124,6 +129,13 @@ export function Home({
             />
           </div>
         ))}
+        {visibleAccounts.length > ACCOUNT_PREVIEW_LIMIT && (
+          <button className="account-list-toggle" aria-expanded={showAllAccounts} onClick={() => setShowAllAccounts((current) => !current)}>
+            {showAllAccounts
+              ? <><ChevronUp /> Show fewer accounts</>
+              : <><ChevronDown /> Show all {visibleAccounts.length} accounts</>}
+          </button>
+        )}
         {!visibleAccounts.length && (
           <div className="empty account-empty">
             <WalletCards />

@@ -71,7 +71,7 @@ export function App() {
     localStorage.setItem("legi-theme", theme);
     document.querySelector('meta[name="theme-color"]')?.setAttribute(
       "content",
-      theme === "light" ? "#0b5d4b" : "#08110e",
+      theme === "light" ? "#0b5d4b" : "#0b1512",
     );
   }, [theme]);
 
@@ -228,7 +228,6 @@ export function App() {
           onSignOut={() => signOut.mutate(undefined, {
             onSuccess: () => navigate("/", { replace: true }),
           })}
-          error={signOut.error instanceof Error ? signOut.error.message : ""}
         />}
       </main>
       <nav className="bottom-nav" aria-label="Primary navigation">

@@ -1,8 +1,11 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { CalendarClock, Check, Plus, Repeat2, Target, Trash2 } from "lucide-react";
+import type { Budget, RecurringPayment } from "../../app/api";
+import { ConfirmSheet } from "../../components/confirm-sheet";
 import { MoneyValue } from "../../components/money";
 import type { FxRateSnapshot } from "../../lib/currency";
+import { formatMoney } from "../../lib/currency";
 import { CreateBudgetSheet } from "./CreateBudgetSheet";
 import { CreateRecurringSheet } from "./CreateRecurringSheet";
 import {
@@ -27,6 +30,8 @@ export function Planning({
   const archiveBudget = useArchiveBudget(ledgerId);
   const [recurringOpen, setRecurringOpen] = useState(false);
   const [budgetOpen, setBudgetOpen] = useState(false);
+  const [removingRule, setRemovingRule] = useState<RecurringPayment | null>(null);
+  const [removingBudget, setRemovingBudget] = useState<Budget | null>(null);
   const rates = fxSnapshot?.rates ?? {};
   const data = planning.data;
   const forecast = Object.entries(data?.forecastByCurrency ?? {});
@@ -93,7 +98,7 @@ export function Planning({
           <article className="planning-item" key={rule.id}>
             <div className="planning-item-top">
               <span className="icon-disc planning-icon"><Repeat2 /></span>
-              <button className="subtle-icon-button" aria-label={`Remove ${rule.description}`} onClick={() => archivePayment.mutate(rule.id)}>
+              <button className="subtle-icon-button" aria-label={`Remove ${rule.description}`} onClick={() => setRemovingRule(rule)}>
                 <Trash2 />
               </button>
             </div>
@@ -121,14 +126,14 @@ export function Planning({
             <article className={`budget-card ${over ? "over-budget" : ""}`} key={budget.id}>
               <div className="budget-card-head">
                 <div><span>{budget.categoryName}</span><strong>{Math.round(ratio * 100)}%</strong></div>
-                <button className="subtle-icon-button" aria-label={`Remove ${budget.categoryName} budget`} onClick={() => archiveBudget.mutate(budget.id)}><Trash2 /></button>
+                <button className="subtle-icon-button" aria-label={`Remove ${budget.categoryName} budget`} onClick={() => setRemovingBudget(budget)}><Trash2 /></button>
               </div>
               <div className="budget-track"><i style={{ width: `${progress}%` }} /></div>
               <div className="budget-values">
-                <span>{formatNative(budget.spentMinor, budget.currency)} spent</span>
-                <span>{formatNative(budget.amountMinor, budget.currency)} limit</span>
+                <span>{formatMoney(budget.spentMinor, budget.currency)} spent</span>
+                <span>{formatMoney(budget.amountMinor, budget.currency)} limit</span>
               </div>
-              <p>{over ? `${formatNative(Math.abs(budget.remainingMinor), budget.currency)} over` : `${formatNative(budget.remainingMinor, budget.currency)} left`} this month</p>
+              <p>{over ? `${formatMoney(Math.abs(budget.remainingMinor), budget.currency)} over` : `${formatMoney(budget.remainingMinor, budget.currency)} left`} this month</p>
             </article>
           );
         })}
@@ -137,6 +142,24 @@ export function Planning({
 
       {recurringOpen && <CreateRecurringSheet ledgerId={ledgerId} onClose={() => setRecurringOpen(false)} />}
       {budgetOpen && <CreateBudgetSheet ledgerId={ledgerId} onClose={() => setBudgetOpen(false)} />}
+      {removingRule && <ConfirmSheet
+        title={`Remove ${removingRule.description}?`}
+        message="Future payments stop being scheduled. Payments already recorded stay in your ledger."
+        confirmLabel="Remove recurring payment"
+        pendingLabel="Removing…"
+        pending={archivePayment.isPending}
+        onConfirm={() => archivePayment.mutate(removingRule.id, { onSettled: () => setRemovingRule(null) })}
+        onCancel={() => setRemovingRule(null)}
+      />}
+      {removingBudget && <ConfirmSheet
+        title={`Remove the ${removingBudget.categoryName} budget?`}
+        message="The monthly limit is removed. Spending already recorded in this category is not affected."
+        confirmLabel="Remove budget"
+        pendingLabel="Removing…"
+        pending={archiveBudget.isPending}
+        onConfirm={() => archiveBudget.mutate(removingBudget.id, { onSettled: () => setRemovingBudget(null) })}
+        onCancel={() => setRemovingBudget(null)}
+      />}
     </section>
   );
 }
@@ -163,8 +186,4 @@ function shortDate(value: string): string {
 
 function cadenceLabel(cadence: string): string {
   return ({ weekly: "Every week", biweekly: "Every 2 weeks", monthly: "Monthly", yearly: "Yearly" } as Record<string, string>)[cadence] ?? cadence;
-}
-
-function formatNative(amountMinor: number, currency: string): string {
-  return new Intl.NumberFormat("en-CA", { style: "currency", currency }).format(amountMinor / 100);
 }

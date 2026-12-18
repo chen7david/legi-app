@@ -43,31 +43,39 @@ export function Onboarding({
         setError("Add at least one account you want to track.");
         return;
       }
+      const pending = [];
+      for (const draft of selected.filter((item) => !createdKeys.has(item.key))) {
+        const parent = accounts.data?.find((account) =>
+          account.parentId === null && account.type === draft.type,
+        );
+        if (!parent) {
+          setError("The account group is unavailable.");
+          return;
+        }
+        const amountMinor = draft.balance.trim()
+          ? majorToMinor(Number(draft.balance), draft.currency)
+          : undefined;
+        if (amountMinor === null) {
+          setError(`Enter a valid starting balance for ${draft.name}.`);
+          return;
+        }
+        pending.push({ draft, parentId: parent.id, amountMinor });
+      }
       try {
-        for (const draft of selected.filter((item) => !createdKeys.has(item.key))) {
-          const parent = accounts.data?.find((account) =>
-            account.parentId === null && account.type === draft.type,
-          );
-          if (!parent) throw new Error("The account group is unavailable.");
-          const amountMinor = draft.balance.trim()
-            ? majorToMinor(Number(draft.balance), draft.currency)
-            : undefined;
-          if (amountMinor === null) {
-            throw new Error(`Enter a valid starting balance for ${draft.name}.`);
-          }
+        for (const { draft, parentId, amountMinor } of pending) {
           await createAccount.mutateAsync({
             name: draft.name.trim(),
             type: draft.type,
             currency: draft.currency,
-            parentId: parent.id,
+            parentId,
             ...(amountMinor === undefined || amountMinor === 0 ? {} : { openingBalanceMinor: amountMinor }),
           });
           setCreatedKeys((current) => new Set(current).add(draft.key));
         }
-        setStep(2);
-      } catch (caught) {
-        setError(caught instanceof Error ? caught.message : "Unable to create your accounts.");
+      } catch {
+        return;
       }
+      setStep(2);
       return;
     }
     if (step < 3) setStep(step + 1);

@@ -1,4 +1,5 @@
 import { CurrencyAmountInput } from "../../components/currency-amount-input";
+import { localISODate } from "../../lib/dates";
 
 export type LoanChargeType = "none" | "interest" | "flat";
 
@@ -26,7 +27,7 @@ export function LoanTermsFields({
   return (
     <section className="loan-terms">
       <div className="loan-terms-heading"><p className="eyebrow">Return terms</p><h3>When should it come back?</h3></div>
-      <label className="text-field"><span>Expected return date</span><input type="date" min={new Date().toISOString().slice(0, 10)} value={dueOn} onChange={(event) => onDueOnChange(event.target.value)} /></label>
+      <label className="text-field"><span>Expected return date</span><input type="date" min={localISODate()} value={dueOn} onChange={(event) => onDueOnChange(event.target.value)} /></label>
       <label className="text-field"><span>Agreed charge</span>
         <select className="select-field" value={chargeType} onChange={(event) => onChargeTypeChange(event.target.value as LoanChargeType)}>
           <option value="none">No interest or fee</option>

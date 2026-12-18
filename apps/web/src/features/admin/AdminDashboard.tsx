@@ -25,6 +25,14 @@ import { BrandMark, ThemeToggle } from "../../components/brand";
 import type { Theme } from "../../lib/theme";
 import { useAdminDashboard } from "./hooks/use-admin-dashboard";
 
+const TOOLTIP_STYLE = {
+  borderRadius: 12,
+  border: "1px solid var(--line)",
+  background: "var(--paper)",
+  color: "var(--ink)",
+  fontSize: 11,
+};
+
 export function AdminDashboard({
   theme,
   onToggleTheme,
@@ -70,29 +78,29 @@ export function AdminDashboard({
         <div className="admin-chart-grid">
           <article className="admin-chart-card">
             <div className="admin-card-head"><span><Users /></span><div><h3>User growth</h3><p>New accounts over time</p></div></div>
-            <div className="admin-chart">
+            <div className="admin-chart admin-chart-users">
               <ResponsiveContainer width="100%" height={235}>
                 <AreaChart data={data?.series ?? []} margin={{ top: 12, right: 4, left: -25, bottom: 0 }}>
-                  <defs><linearGradient id="usersFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#16806a" stopOpacity={.32} /><stop offset="100%" stopColor="#16806a" stopOpacity={0} /></linearGradient></defs>
+                  <defs><linearGradient id="usersFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="currentColor" stopOpacity={.32} /><stop offset="100%" stopColor="currentColor" stopOpacity={0} /></linearGradient></defs>
                   <CartesianGrid strokeOpacity={.08} vertical={false} />
                   <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10 }} />
                   <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fontSize: 10 }} />
-                  <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid rgba(24,55,44,.12)", fontSize: 11 }} />
-                  <Area type="monotone" dataKey="users" name="New users" stroke="#0b5d4b" strokeWidth={2.5} fill="url(#usersFill)" />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} />
+                  <Area type="monotone" dataKey="users" name="New users" stroke="currentColor" strokeWidth={2.5} fill="url(#usersFill)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
           </article>
           <article className="admin-chart-card">
             <div className="admin-card-head"><span><Mail /></span><div><h3>Invitation activity</h3><p>Invitations created over time</p></div></div>
-            <div className="admin-chart">
+            <div className="admin-chart admin-chart-invitations">
               <ResponsiveContainer width="100%" height={235}>
                 <BarChart data={data?.series ?? []} margin={{ top: 12, right: 4, left: -25, bottom: 0 }}>
                   <CartesianGrid strokeOpacity={.08} vertical={false} />
                   <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10 }} />
                   <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fontSize: 10 }} />
-                  <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid rgba(24,55,44,.12)", fontSize: 11 }} />
-                  <Bar dataKey="invitations" name="Invitations" fill="#8bdec5" radius={[7, 7, 0, 0]} />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "var(--accent-soft)", fillOpacity: .5 }} />
+                  <Bar dataKey="invitations" name="Invitations" fill="currentColor" radius={[7, 7, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

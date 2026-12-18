@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { ArrowRight, ArrowUpFromLine, HandCoins, Landmark, X } from "lucide-react";
+import { ArrowRight, ArrowUpFromLine, CreditCard, HandCoins, Landmark, X } from "lucide-react";
 import type { QuickTransactionInput } from "@legi/shared";
 import { CurrencyAmountInput } from "../../components/currency-amount-input";
 import { CurrencyBadge, TransferRate } from "../../components/money";
+import { useDialog } from "../../hooks/use-dialog";
 import type { FxRateSnapshot } from "../../lib/currency";
 import { convertMinor, formatMoney, majorToMinor } from "../../lib/currency";
+import { localISODate } from "../../lib/dates";
 import { useAccounts } from "../accounts/hooks/use-accounts";
 import { usePeople } from "../people/hooks/use-people";
 import { LoanTermsFields, type LoanChargeType } from "./LoanTermsFields";
@@ -62,6 +64,7 @@ export function QuickAdd({
   const usesPerson = ["lend", "borrow", "repayment_in", "repayment_out", "debt_forgiveness"].includes(kind);
   const peopleQuery = usePeople(ledgerId, usesPerson);
   const quickTransaction = useQuickTransaction(ledgerId);
+  const dialogRef = useDialog<HTMLElement>(onClose);
   const accounts = accountsQuery.data ?? [];
   const contextAccount = accounts.find((account) => account.id === initialAccountId);
   const assetAccounts = accountOptions(accounts, ["asset"])
@@ -96,6 +99,8 @@ export function QuickAdd({
 
   const sourcePreview = accounts.find((item) => item.id === selectedFundingId);
   const destinationPreview = accounts.find((item) => item.id === selectedDestinationId);
+  const isCardPayment = kind === "transfer" && destinationPreview?.type === "liability";
+  const cardCurrencyMismatch = isCardPayment && sourcePreview !== undefined && sourcePreview.currency !== destinationPreview.currency;
   const amountCurrency = kind === "debt_forgiveness"
     ? selectedPerson?.currency
     : kind === "income" || kind === "borrow" || kind === "repayment_in"
@@ -121,7 +126,7 @@ export function QuickAdd({
         fxSnapshot?.base ?? displayCurrency,
       )
     : null;
-  async function save(): Promise<void> {
+  function save(): void {
     const parsedAmount = Number(amount);
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
       setError("Enter a valid amount greater than zero.");
@@ -153,7 +158,7 @@ export function QuickAdd({
 
     const input: QuickTransactionInput = {
       kind,
-      occurredOn: new Date().toISOString().slice(0, 10),
+      occurredOn: localISODate(),
       description: description.trim() || `${defaultDescription(kind)}${person ? ` — ${person.displayName}` : ""}`,
       amountMinor,
       currency: currencyAccount.currency,
@@ -178,7 +183,16 @@ export function QuickAdd({
         setError("Choose two different accounts for the transfer.");
         return;
       }
-      if (sourceAccount?.currency !== destinationAccount?.currency) {
+      if (destinationAccount?.type === "liability") {
+        if (sourceAccount?.currency !== destinationAccount.currency) {
+          setError(`Pay ${destinationAccount.name} from an account in ${destinationAccount.currency}.`);
+          return;
+        }
+        input.kind = "card_payment";
+        input.fromAccountId = selectedFundingId;
+        input.cardAccountId = selectedDestinationId;
+        if (!description.trim()) input.description = `Payment to ${destinationAccount.name}`;
+      } else if (sourceAccount?.currency !== destinationAccount?.currency) {
         if (convertedPreview === null) {
           setError("An exchange rate is required to save this transfer.");
           return;
@@ -253,17 +267,12 @@ export function QuickAdd({
     }
 
     setError("");
-    try {
-      await quickTransaction.mutateAsync(input);
-      onClose();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to save.");
-    }
+    quickTransaction.mutate(input, { onSuccess: onClose });
   }
 
   return (
     <div className="sheet-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="quick-sheet" role="dialog" aria-modal="true" aria-labelledby="quick-title">
+      <section ref={dialogRef} className="quick-sheet" role="dialog" aria-modal="true" aria-labelledby="quick-title">
         <header>
           <div><p className="eyebrow">New entry</p><h2 id="quick-title">{titleForKind(kind)}</h2></div>
           <button className="icon-button" aria-label="Close" onClick={onClose}><X /></button>
@@ -312,9 +321,16 @@ export function QuickAdd({
           <div className="transfer-panels">
             <div><span>From</span><AccountSelect label="" value={selectedFundingId} accounts={assetAccounts} onChange={setFromAccountId} hideLabel />{sourcePreview && <AccountBalanceHint account={sourcePreview} compact />}</div>
             <ArrowRight />
-            <div><span>To</span><AccountSelect label="" value={selectedDestinationId} accounts={assetAccounts} onChange={setToAccountId} hideLabel />{destinationPreview && <AccountBalanceHint account={destinationPreview} compact />}</div>
+            <div><span>To</span><AccountSelect label="" value={selectedDestinationId} accounts={fundingAccounts} onChange={setToAccountId} hideLabel />{destinationPreview && <AccountBalanceHint account={destinationPreview} compact />}</div>
           </div>
-          {sourcePreview && destinationPreview && (
+          {isCardPayment && (
+            <div className="transaction-explainer">
+              <CreditCard />
+              <div><b>Paying down {destinationPreview.name}</b><p>This reduces what you owe and is not counted as spending. The original purchases were already recorded as expenses.</p></div>
+            </div>
+          )}
+          {cardCurrencyMismatch && <p className="field-hint">Pay {destinationPreview.name} from an account in {destinationPreview.currency}.</p>}
+          {sourcePreview && destinationPreview && !isCardPayment && (
             <div className="transfer-preview">
               <div><small>You send</small><strong>{previewMinor === null ? "—" : formatMoney(previewMinor, sourcePreview.currency)}</strong><CurrencyBadge currency={sourcePreview.currency} /></div>
               <ArrowRight />
@@ -377,10 +393,12 @@ export function QuickAdd({
         {accountsQuery.error && <p className="form-error" role="alert">Could not load accounts: {accountsQuery.error.message}</p>}
         {peopleQuery.error && <p className="form-error" role="alert">Could not load people: {peopleQuery.error.message}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="save-button" disabled={quickTransaction.isPending || accountsQuery.isLoading || (usesPerson && peopleQuery.isLoading)} onClick={() => void save()}>
+        <button className="save-button" disabled={quickTransaction.isPending || accountsQuery.isLoading || (usesPerson && peopleQuery.isLoading)} onClick={save}>
           {quickTransaction.isPending
             ? "Saving…"
-            : kind === "transfer"
+            : isCardPayment
+              ? "Record card payment"
+              : kind === "transfer"
               ? "Transfer money"
               : kind === "income"
                 ? "Record income"
