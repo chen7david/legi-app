@@ -3,13 +3,16 @@ import { X } from "lucide-react";
 import type { RecurringCadence } from "@legi/shared";
 import type { Account } from "../../app/api";
 import { CurrencyAmountInput } from "../../components/currency-amount-input";
+import { useDialog } from "../../hooks/use-dialog";
 import { majorToMinor } from "../../lib/currency";
+import { localISODate } from "../../lib/dates";
 import { useAccounts } from "../accounts/hooks/use-accounts";
-import { localISODate, useCreateRecurringPayment } from "./hooks/use-planning";
+import { useCreateRecurringPayment } from "./hooks/use-planning";
 
 export function CreateRecurringSheet({ ledgerId, onClose }: { ledgerId: string; onClose: () => void }) {
   const accountsQuery = useAccounts(ledgerId);
   const createRecurring = useCreateRecurringPayment(ledgerId);
+  const dialogRef = useDialog<HTMLElement>(onClose);
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [cadence, setCadence] = useState<RecurringCadence>("monthly");
@@ -31,7 +34,7 @@ export function CreateRecurringSheet({ ledgerId, onClose }: { ledgerId: string; 
     ?? fundingAccounts.find((account) => account.name === "Chequing")
     ?? fundingAccounts[0];
 
-  async function save(): Promise<void> {
+  function save(): void {
     if (!selectedCategory || !selectedFunding) {
       setError("Add an expense category and payment account first.");
       return;
@@ -47,27 +50,22 @@ export function CreateRecurringSheet({ ledgerId, onClose }: { ledgerId: string; 
       return;
     }
     setError("");
-    try {
-      await createRecurring.mutateAsync({
-        description: description.trim(),
-        amountMinor,
-        currency: selectedCategory.currency,
-        cadence,
-        nextDueOn,
-        ...(endOn ? { endOn } : {}),
-        categoryAccountId: selectedCategory.id,
-        fundingAccountId: selectedFunding.id,
-        autoPost,
-      });
-      onClose();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to add recurring payment.");
-    }
+    createRecurring.mutate({
+      description: description.trim(),
+      amountMinor,
+      currency: selectedCategory.currency,
+      cadence,
+      nextDueOn,
+      ...(endOn ? { endOn } : {}),
+      categoryAccountId: selectedCategory.id,
+      fundingAccountId: selectedFunding.id,
+      autoPost,
+    }, { onSuccess: onClose });
   }
 
   return (
     <div className="sheet-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="quick-sheet planning-sheet" role="dialog" aria-modal="true" aria-labelledby="recurring-title">
+      <section ref={dialogRef} className="quick-sheet planning-sheet" role="dialog" aria-modal="true" aria-labelledby="recurring-title">
         <header><div><p className="eyebrow">Scheduled expense</p><h2 id="recurring-title">Add recurring payment</h2></div><button className="icon-button" aria-label="Close" onClick={onClose}><X /></button></header>
         <label className="text-field"><span>Name</span><input autoFocus value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Rent, hydro, phone…" /></label>
         <CurrencyAmountInput
@@ -94,7 +92,7 @@ export function CreateRecurringSheet({ ledgerId, onClose }: { ledgerId: string; 
         </label>
         {accountsQuery.error && <p className="form-error" role="alert">Could not load accounts: {accountsQuery.error.message}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="save-button" disabled={createRecurring.isPending || accountsQuery.isLoading} onClick={() => void save()}>
+        <button className="save-button" disabled={createRecurring.isPending || accountsQuery.isLoading} onClick={save}>
           {createRecurring.isPending ? "Saving…" : "Add recurring payment"}
         </button>
       </section>

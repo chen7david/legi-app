@@ -2,6 +2,7 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import { CurrencyAmountInput } from "../../components/currency-amount-input";
 import { CurrencySelect } from "../../components/currency-select";
+import { useDialog } from "../../hooks/use-dialog";
 import { majorToMinor } from "../../lib/currency";
 import { useAccounts, useCreateAccount } from "./hooks/use-accounts";
 
@@ -23,8 +24,9 @@ export function CreateAccountSheet({
   const [error, setError] = useState("");
   const accounts = useAccounts(ledgerId);
   const createAccount = useCreateAccount(ledgerId);
+  const dialogRef = useDialog<HTMLElement>(onClose);
 
-  async function save(): Promise<void> {
+  function save(): void {
     const parent = accounts.data?.find((account) => account.parentId === null && account.type === type);
     if (!name.trim() || !parent) {
       setError(!name.trim() ? "Enter an account name." : "The account group is unavailable.");
@@ -38,23 +40,18 @@ export function CreateAccountSheet({
     }
 
     setError("");
-    try {
-      await createAccount.mutateAsync({
-        name: name.trim(),
-        type,
-        currency,
-        parentId: parent.id,
-        ...(amountMinor === undefined || amountMinor === 0 ? {} : { openingBalanceMinor: amountMinor }),
-      });
-      onClose();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to create account.");
-    }
+    createAccount.mutate({
+      name: name.trim(),
+      type,
+      currency,
+      parentId: parent.id,
+      ...(amountMinor === undefined || amountMinor === 0 ? {} : { openingBalanceMinor: amountMinor }),
+    }, { onSuccess: onClose });
   }
 
   return (
     <div className="sheet-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="quick-sheet" role="dialog" aria-modal="true" aria-labelledby="account-title">
+      <section ref={dialogRef} className="quick-sheet" role="dialog" aria-modal="true" aria-labelledby="account-title">
         <header><div><p className="eyebrow">{lockType ? "New category" : "New account"}</p><h2 id="account-title">{lockType ? "Classify your activity" : "Bring it into view"}</h2></div><button className="icon-button" aria-label="Close" onClick={onClose}><X /></button></header>
         <label className="text-field"><span>Name</span><input value={name} onChange={(event) => setName(event.target.value)} autoFocus placeholder="Everyday account" /></label>
         {!lockType && <label className="text-field"><span>Type</span>
@@ -74,7 +71,7 @@ export function CreateAccountSheet({
         />}
         {accounts.error && <p className="form-error" role="alert">Could not load account groups: {accounts.error.message}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="save-button" disabled={createAccount.isPending || accounts.isLoading} onClick={() => void save()}>{createAccount.isPending ? "Saving…" : "Create account"}</button>
+        <button className="save-button" disabled={createAccount.isPending || accounts.isLoading} onClick={save}>{createAccount.isPending ? "Saving…" : "Create account"}</button>
       </section>
     </div>
   );

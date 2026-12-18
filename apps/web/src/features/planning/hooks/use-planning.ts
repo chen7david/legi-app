@@ -3,13 +3,8 @@ import type { BudgetCreateInput, RecurringPaymentCreateInput } from "@legi/share
 import { api } from "../../../app/api";
 import { queryKeys } from "../../../app/query-keys";
 import { useToast } from "../../../components/toast/ToastProvider";
+import { localISODate } from "../../../lib/dates";
 import { invalidateLedgerScopes } from "../../../lib/ledger-cache";
-
-export function localISODate(): string {
-  const now = new Date();
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 10);
-}
 
 export function usePlanning(ledgerId: string) {
   return useQuery({

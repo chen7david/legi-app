@@ -65,7 +65,10 @@ export function CurrencySelect({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Escape") setOpen(false);
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  setOpen(false);
+                }
                 if (event.key === "Enter" && filtered[0]) {
                   event.preventDefault();
                   choose(filtered[0].code);

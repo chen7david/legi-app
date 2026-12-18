@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { RotateCcw, X } from "lucide-react";
 import type { Transaction } from "../../app/api";
+import { useDialog } from "../../hooks/use-dialog";
 import { useReverseTransaction } from "./hooks/use-reverse-transaction";
 
 export function ReverseTransactionSheet({
@@ -15,24 +16,20 @@ export function ReverseTransactionSheet({
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
   const reverseTransaction = useReverseTransaction(ledgerId);
+  const dialogRef = useDialog<HTMLElement>(onClose);
 
-  async function submit(): Promise<void> {
+  function submit(): void {
     if (notes.trim().length < 3) {
       setError("Add a short reason for reversing this transaction.");
       return;
     }
     setError("");
-    try {
-      await reverseTransaction.mutateAsync({ id: transaction.id, notes: notes.trim() });
-      onClose();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to reverse this transaction.");
-    }
+    reverseTransaction.mutate({ id: transaction.id, notes: notes.trim() }, { onSuccess: onClose });
   }
 
   return (
     <div className="sheet-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="quick-sheet reversal-sheet" role="dialog" aria-modal="true" aria-labelledby="reverse-title">
+      <section ref={dialogRef} className="quick-sheet reversal-sheet" role="dialog" aria-modal="true" aria-labelledby="reverse-title">
         <header><div><p className="eyebrow">Audit correction</p><h2 id="reverse-title">Reverse transaction</h2></div><button className="icon-button" aria-label="Close" onClick={onClose}><X /></button></header>
         <div className="reversal-summary">
           <span className="icon-disc"><RotateCcw /></span>
@@ -50,7 +47,7 @@ export function ReverseTransactionSheet({
         </label>
         <p className="helper-text">Legi will post balanced opposite entries. The original and this note remain in the audit trail.</p>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="save-button reverse-save" disabled={reverseTransaction.isPending} onClick={() => void submit()}>
+        <button className="save-button reverse-save" disabled={reverseTransaction.isPending} onClick={submit}>
           <RotateCcw /> {reverseTransaction.isPending ? "Reversing…" : "Reverse transaction"}
         </button>
       </section>
